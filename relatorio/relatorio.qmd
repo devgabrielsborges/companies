@@ -1,0 +1,96 @@
+---
+title: "Capital Social e Perfil Societário de Empresas Brasileiras: Uma Análise Estatística"
+subtitle: "CE302: Elementos de Programação para Estatística"
+author:
+  - name: "João Gabriel Farias Nascimento"
+    affiliation: "Departamento de Estatística, UFPR"
+  - name: "Gabriel Souza Borges"
+    affiliation: "Departamento de Estatística, UFPR"
+date: today
+date-format: "DD/MM/YYYY"
+lang: pt
+format:
+  html:
+    toc: true
+    toc-title: "Sumário"
+    toc-depth: 3
+    number-sections: true
+    theme: cosmo
+    code-fold: true
+    code-summary: "Ver código"
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    embed-resources: true
+  pdf:
+    toc: true
+    toc-title: "Sumário"
+    number-sections: true
+    fontsize: 11pt
+    geometry: "margin=2.5cm"
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    echo: false
+bibliography: referencias.bib
+csl: abnt.csl
+execute:
+  echo: true
+  warning: false
+  message: false
+  cache: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+# Pacotes
+library(tidyverse)
+library(knitr)
+library(kableExtra)
+library(scales)
+
+# Motor compartilhado com o aplicativo Shiny (mesma fonte de cálculo)
+source(file.path("..", "R", "01_data_prep.R"))
+source(file.path("..", "R", "02_stats_engine.R"))
+source(file.path("..", "R", "03_plot_helpers.R"))
+
+prep <- get_prepared_data(
+  rds_path = file.path("..", "data", "processed", "companies_prep.rds"),
+  raw_dir  = file.path("..", "data", "raw")
+)
+empresas <- prep$companies
+
+theme_set(theme_minimal(base_size = 11))
+set.seed(42)
+```
+
+# Introdução {#sec-intro}
+
+# Materiais e Métodos {#sec-metodos}
+
+## Conjunto de Dados {#sec-dados}
+
+## Preparação dos Dados {#sec-preparacao}
+
+## Técnicas Estatísticas {#sec-tecnicas}
+
+# Resultados e Discussão {#sec-resultados}
+
+## Distribuição e Concentração do Capital Social {#sec-res-capital}
+
+## Capital Social por Porte {#sec-res-porte}
+
+## Associação entre Perfil Societário e Porte {#sec-res-associacao}
+
+## Padrões na Razão Social {#sec-res-nomes}
+
+# Conclusão {#sec-conclusao}
+
+::: {.callout-note}
+# Declaração de Uso de Inteligência Artificial
+:::
+
+# Referências {.unnumbered}
+
+::: {#refs}
+:::

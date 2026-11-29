@@ -92,7 +92,7 @@ cap_min    <- min(empresas$capital_stock)
 cap_max    <- max(empresas$capital_stock)
 ```
 
-O arquivo principal reúne `r format_int(n_empresas)` empresas descritas por seis variáveis, apresentadas na @tbl-dicionario. Não foram encontrados valores ausentes (`r n_na` células) nem identificadores repetidos (`r n_dup_id` casos), e o capital social varia de `r format_brl(cap_min)` a `r format_brl(cap_max)`. Das `r n_nat_tot` naturezas jurídicas previstas na tabela auxiliar, apenas `r n_nat_obs` ocorrem na base; das `r n_qual_tot` qualificações possíveis, ocorrem `r n_qual_obs`.
+O arquivo principal reúne `r format_int(n_empresas)` empresas descritas por seis variáveis, apresentadas na @tbl-dicionario. Não foram encontrados valores ausentes nem identificadores repetidos, e o capital social varia de `r format_brl(cap_min)` a `r format_brl(cap_max)`. Das `r n_nat_tot` naturezas jurídicas previstas na tabela auxiliar, apenas `r n_nat_obs` aparecem na base, e, das `r n_qual_tot` qualificações possíveis, apenas `r n_qual_obs` aparecem.
 
 ```{r}
 #| label: tbl-dicionario
@@ -184,7 +184,173 @@ Adotou-se nível de significância de 5%. As análises foram conduzidas no R [@R
 
 ## Distribuição e Concentração do Capital Social {#sec-res-capital}
 
+```{r}
+#| label: res-capital-calculos
+#| include: false
+
+# Formatadores para o texto dinâmico
+fmt_mi  <- function(x) paste0("R$ ", fmt_num(x / 1e6, 1), " milhões")
+fmt_pct <- function(x, d = 1) paste0(fmt_num(x, d), "%")
+fmt_p   <- function(p) ifelse(p < 0.001, "p < 0,001", paste0("p = ", fmt_num(p, 3)))
+rotulos_log <- c("100 mil", "1 mi", "10 mi", "100 mi", "1 bi", "10 bi", "100 bi", "1 tri")
+
+# Medidas com a base completa e sem o capital atípico
+kpis      <- compute_overview_kpis(empresas)
+kpis_sens <- compute_overview_kpis(empresas_sens)
+forma     <- compute_shape_metrics(empresas$capital_stock)
+forma_log <- compute_shape_metrics(empresas$log10_capital)
+gini      <- compute_gini_and_lorenz(empresas$capital_stock)
+gini_sens <- compute_gini_and_lorenz(empresas_sens$capital_stock)
+q <- compute_capital_quantiles(empresas) |> pull(capital_brl, name = quantil)
+
+razao_media_mediana <- kpis$mean_capital / kpis$median_capital
+pct_ate_1mi  <- 100 * mean(empresas$capital_stock <= 1e6)
+pct_redondo  <- 100 * mean(empresas$capital_stock %% 1e5 == 0)
+pct_cap_atip <- 100 * sum(empresas$capital_stock[empresas$capital_atipico]) / kpis$total_capital
+```
+
+O capital social apresenta distribuição assimétrica à direita. A mediana é de `r format_brl(kpis$median_capital)`, enquanto a média chega a `r fmt_mi(kpis$mean_capital)`. Metade das empresas declara entre `r format_brl(q[["P25 (Q1)"]])` e `r format_brl(q[["P75 (Q3)"]])`, e `r fmt_pct(pct_ate_1mi)` não passam de R\$ 1 milhão. A cauda, porém, é longa: o percentil 99 é de `r format_brl(q[["P99"]])` e o percentil 99,9 alcança `r format_brl(q[["P99.9"]])`, valor que coincide com um dos padrões de capital atípico descritos na @sec-preparacao. Os coeficientes de assimetria (`r fmt_num(forma$skewness, 1)`) e de curtose em excesso (`r fmt_num(forma$excess_kurtosis, 0)`) confirmam esse comportamento, que persiste mesmo na escala logarítmica, com assimetria de `r fmt_num(forma_log$skewness, 2)`.
+
+A @fig-capital-1 apresenta a distribuição na escala logarítmica. Os picos isolados refletem a preferência por valores redondos: `r fmt_pct(pct_redondo)` das empresas declaram capital múltiplo de R\$ 100 mil. Esse padrão sugere que o capital social registrado é, um valor arbitrário escolhido no momento do registro, e não uma medida contínua do patrimônio da empresa.
+
+```{r}
+#| label: fig-capital
+#| fig-cap: "Distribuição e concentração do capital social."
+#| fig-subcap:
+#|   - "Histograma na escala logarítmica; a linha tracejada indica a mediana."
+#|   - "Curva de Lorenz com e sem o capital atípico; a diagonal indica igualdade perfeita."
+#| layout-ncol: 2
+#| fig-width: 5
+#| fig-height: 4
+
+ggplot(empresas, aes(x = log10_capital)) +
+  geom_histogram(bins = 40, fill = PRIMARY_COLOR, color = "white", linewidth = 0.2) +
+  geom_vline(xintercept = log10(kpis$median_capital),
+             color = ACCENT_COLOR, linetype = "dashed", linewidth = 0.8) +
+  scale_x_continuous(breaks = 5:12, labels = rotulos_log) +
+  scale_y_continuous(labels = label_number(big.mark = ".", decimal.mark = ",")) +
+  labs(x = "Capital social (R$, escala log)", y = "Empresas")
+
+bind_rows(
+  mutate(gini$lorenz_df, base = "Base completa"),
+  mutate(gini_sens$lorenz_df, base = "Sem capital atípico")
+) |>
+  ggplot(aes(x = p, y = lorenz, color = base)) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dotted", color = MUTED_COLOR) +
+  geom_line(linewidth = 0.9) +
+  scale_color_manual(values = c("Base completa" = PRIMARY_COLOR,
+                                "Sem capital atípico" = ACCENT_COLOR), name = NULL) +
+  scale_x_continuous(labels = label_percent()) +
+  scale_y_continuous(labels = label_percent()) +
+  coord_equal() +
+  labs(x = "Proporção acumulada de empresas", y = "Proporção acumulada do capital") +
+  theme(legend.position = "bottom")
+```
+
+A @tbl-sensibilidade compara as medidas de posição e de concentração com e sem o capital atípico. Os `r n_atipico` registros atípicos representam apenas `r fmt_num(pct_atipico)`% das empresas, mas somam `r fmt_pct(pct_cap_atip)` de todo o capital declarado. Por isso, a média cai de `r fmt_mi(kpis$mean_capital)` para `r fmt_mi(kpis_sens$mean_capital)` quando eles são excluídos, enquanto a mediana permanece a mesma. O índice de Gini passa de `r fmt_num(gini$gini, 3)` para `r fmt_num(gini_sens$gini, 3)`, e a participação do 1% com maior capital, de `r fmt_pct(gini$top_1_pct_share)` para `r fmt_pct(gini_sens$top_1_pct_share)`.
+
+```{r}
+#| label: tbl-sensibilidade
+#| tbl-cap: "Medidas do capital social com a base completa e sem o capital atípico."
+
+tibble(
+  Medida = c("Empresas", "Média", "Mediana", "Índice de Gini",
+             "Participação do 1% com maior capital",
+             "Participação dos 10% com maior capital"),
+  `Base completa` = c(
+    format_int(kpis$n_companies), format_brl(kpis$mean_capital),
+    format_brl(kpis$median_capital), fmt_num(gini$gini, 3),
+    fmt_pct(gini$top_1_pct_share), fmt_pct(gini$top_10_pct_share)
+  ),
+  `Sem capital atípico` = c(
+    format_int(kpis_sens$n_companies), format_brl(kpis_sens$mean_capital),
+    format_brl(kpis_sens$median_capital), fmt_num(gini_sens$gini, 3),
+    fmt_pct(gini_sens$top_1_pct_share), fmt_pct(gini_sens$top_10_pct_share)
+  )
+) |>
+  kbl(booktabs = TRUE, align = "lrr") |>
+  kable_styling(
+    bootstrap_options = c("striped", "condensed"),
+    latex_options = "hold_position",
+    full_width = FALSE
+  )
+```
+
+Mesmo sem os registros atípicos, a concentração continua muito alta, como mostra a @fig-capital-2: os 10% com maior capital ainda reúnem `r fmt_pct(gini_sens$top_10_pct_share)` do total. Sendo assim, a desigualdade é uma característica real da base, e não apenas um efeito dos registros atípicos. Esses registros determinam quase todo o valor das medidas baseadas em somas, o que justifica o uso da mediana e de métodos baseados em postos nas seções seguintes.
+
 ## Capital Social por Porte {#sec-res-porte}
+
+```{r}
+#| label: res-porte-calculos
+#| include: false
+
+cores_porte <- setNames(unname(SIZE_PALETTE), levels(empresas$porte))
+
+# Contagem de atípicos e média sem atípicos em cada porte
+extra_porte <- empresas |>
+  group_by(grupo = as.character(porte)) |>
+  summarise(
+    n_atipico  = sum(capital_atipico),
+    media_sens = mean(capital_stock[!capital_atipico]),
+    .groups = "drop"
+  )
+
+resumo_porte <- compute_grouped_summary(empresas, "porte") |>
+  left_join(extra_porte, by = "grupo") |>
+  mutate(grupo = factor(grupo, levels = levels(empresas$porte))) |>
+  arrange(grupo)
+
+kw        <- run_nonparametric_tests(empresas, "porte", p_adjust_method = "holm")
+kw_omni   <- kw$omnibus
+p_max_par <- max(kw$pairwise$p_ajustado)
+
+med_porte   <- setNames(resumo_porte$mediana, resumo_porte$grupo)
+media_porte <- setNames(resumo_porte$media, resumo_porte$grupo)
+media_sens  <- setNames(resumo_porte$media_sens, resumo_porte$grupo)
+n_atip_porte <- setNames(resumo_porte$n_atipico, resumo_porte$grupo)
+```
+
+A @tbl-porte resume o capital social em cada porte. As microempresas formam o maior grupo (`r fmt_pct(resumo_porte$pct[1])` da base). O capital mediano cresce com o porte, mas de forma desigual.
+
+```{r}
+#| label: tbl-porte
+#| tbl-cap: "Capital social por porte: frequência, quartis e número de registros atípicos."
+
+resumo_porte |>
+  transmute(
+    Porte             = as.character(grupo),
+    Empresas          = format_int(n),
+    `%`               = fmt_num(pct, 1),
+    Q1                = format_brl(q1),
+    Mediana           = format_brl(mediana),
+    Q3                = format_brl(q3),
+    `Capital atípico` = format_int(n_atipico)
+  ) |>
+  kbl(booktabs = TRUE, align = "lrrrrrr") |>
+  kable_styling(
+    bootstrap_options = c("striped", "condensed"),
+    latex_options = "hold_position",
+    full_width = FALSE
+  )
+```
+
+```{r}
+#| label: fig-porte
+#| fig-cap: "Distribuição do capital social por porte, na escala logarítmica."
+#| fig-width: 7
+#| fig-height: 3.8
+
+ggplot(empresas, aes(x = porte, y = log10_capital, fill = porte)) +
+  geom_violin(alpha = 0.35, color = NA, scale = "width") +
+  geom_boxplot(width = 0.18, outlier.shape = NA, fill = "white") +
+  scale_fill_manual(values = cores_porte, guide = "none") +
+  scale_y_continuous(breaks = 5:12, labels = rotulos_log) +
+  labs(x = NULL, y = "Capital social (R$, escala log)")
+```
+
+A @fig-porte mostra que as três distribuições se sobrepõem bastante. Isso é coerente com a forma de classificação do cadastro, em que o porte é definido pelo faturamento da empresa, e não pelo capital declarado. O teste de Kruskal e Wallis rejeita a hipótese de que o capital tem a mesma distribuição nos três portes (H = `r format_int(round(kw_omni$estatistica_h))`, gl = `r kw_omni$gl`, `r fmt_p(kw_omni$p_valor)`). Todas as comparações par a par também foram significativas após a correção de Holm (`r fmt_p(p_max_par)` em todos os casos). Com mais de 140 mil empresas, porém, até a diferença de R\$ 50 mil entre as medianas de microempresas e de empresas de pequeno porte resulta significativa. Do ponto de vista prático, a separação relevante ocorre entre esses dois grupos e o grupo demais.
+
+As médias por porte ilustram mais uma vez o efeito do capital atípico. Com a base completa, a média das empresas de pequeno porte (`r fmt_mi(media_porte[["Pequeno porte"]])`) supera a do grupo demais (`r fmt_mi(media_porte[["Demais"]])`), resultado puxado pelos `r n_atip_porte[["Pequeno porte"]]` registros atípicos, que concentra a maior parte deles. Sem esses registros, a ordem dos portes de empresa segue o esperado: `r fmt_mi(media_sens[["Microempresa"]])` nas microempresas, `r fmt_mi(media_sens[["Pequeno porte"]])` nas de pequeno porte e `r fmt_mi(media_sens[["Demais"]])` no grupo demais.
 
 ## Associação entre Perfil Societário e Porte {#sec-res-associacao}
 

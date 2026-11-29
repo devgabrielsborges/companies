@@ -92,7 +92,7 @@ cap_min    <- min(empresas$capital_stock)
 cap_max    <- max(empresas$capital_stock)
 ```
 
-O arquivo principal reúne `r format_int(n_empresas)` empresas descritas por seis variáveis, apresentadas na @tbl-dicionario. Não foram encontrados valores ausentes (`r n_na` células) nem identificadores repetidos (`r n_dup_id` casos), e o capital social varia de `r format_brl(cap_min)` a `r format_brl(cap_max)`. Das `r n_nat_tot` naturezas jurídicas previstas na tabela auxiliar, apenas `r n_nat_obs` ocorrem na base; das `r n_qual_tot` qualificações possíveis, ocorrem `r n_qual_obs`.
+O arquivo principal reúne `r format_int(n_empresas)` empresas descritas por seis variáveis, apresentadas na @tbl-dicionario. Não foram encontrados valores ausentes nem identificadores repetidos, e o capital social varia de `r format_brl(cap_min)` a `r format_brl(cap_max)`. Das `r n_nat_tot` naturezas jurídicas previstas na tabela auxiliar, apenas `r n_nat_obs` aparecem na base, e, das `r n_qual_tot` qualificações possíveis, apenas `r n_qual_obs` aparecem.
 
 ```{r}
 #| label: tbl-dicionario
@@ -184,11 +184,354 @@ Adotou-se nível de significância de 5%. As análises foram conduzidas no R [@R
 
 ## Distribuição e Concentração do Capital Social {#sec-res-capital}
 
+```{r}
+#| label: res-capital-calculos
+#| include: false
+
+# Formatadores para o texto dinâmico
+fmt_mi  <- function(x) paste0("R$ ", fmt_num(x / 1e6, 1), " milhões")
+fmt_pct <- function(x, d = 1) paste0(fmt_num(x, d), "%")
+fmt_p   <- function(p) ifelse(p < 0.001, "p < 0,001", paste0("p = ", fmt_num(p, 3)))
+rotulos_log <- c("100 mil", "1 mi", "10 mi", "100 mi", "1 bi", "10 bi", "100 bi", "1 tri")
+
+# Medidas com a base completa e sem o capital atípico
+kpis      <- compute_overview_kpis(empresas)
+kpis_sens <- compute_overview_kpis(empresas_sens)
+forma     <- compute_shape_metrics(empresas$capital_stock)
+forma_log <- compute_shape_metrics(empresas$log10_capital)
+gini      <- compute_gini_and_lorenz(empresas$capital_stock)
+gini_sens <- compute_gini_and_lorenz(empresas_sens$capital_stock)
+q <- compute_capital_quantiles(empresas) |> pull(capital_brl, name = quantil)
+
+razao_media_mediana <- kpis$mean_capital / kpis$median_capital
+pct_ate_1mi  <- 100 * mean(empresas$capital_stock <= 1e6)
+pct_redondo  <- 100 * mean(empresas$capital_stock %% 1e5 == 0)
+pct_cap_atip <- 100 * sum(empresas$capital_stock[empresas$capital_atipico]) / kpis$total_capital
+```
+
+O capital social apresenta distribuição assimétrica à direita. A mediana é de `r format_brl(kpis$median_capital)`, enquanto a média chega a `r fmt_mi(kpis$mean_capital)`. Metade das empresas declara entre `r format_brl(q[["P25 (Q1)"]])` e `r format_brl(q[["P75 (Q3)"]])`, e `r fmt_pct(pct_ate_1mi)` não passam de R\$ 1 milhão. A cauda, porém, é longa: o percentil 99 é de `r format_brl(q[["P99"]])` e o percentil 99,9 alcança `r format_brl(q[["P99.9"]])`, valor que coincide com um dos padrões de capital atípico descritos na @sec-preparacao. Os coeficientes de assimetria (`r fmt_num(forma$skewness, 1)`) e de curtose em excesso (`r fmt_num(forma$excess_kurtosis, 0)`) confirmam esse comportamento, que persiste mesmo na escala logarítmica, com assimetria de `r fmt_num(forma_log$skewness, 2)`.
+
+A @fig-capital-1 apresenta a distribuição na escala logarítmica. Os picos isolados refletem a preferência por valores redondos: `r fmt_pct(pct_redondo)` das empresas declaram capital múltiplo de R\$ 100 mil. Esse padrão sugere que o capital social registrado é, um valor arbitrário escolhido no momento do registro, e não uma medida contínua do patrimônio da empresa.
+
+```{r}
+#| label: fig-capital
+#| fig-cap: "Distribuição e concentração do capital social."
+#| fig-subcap:
+#|   - "Histograma na escala logarítmica; a linha tracejada indica a mediana."
+#|   - "Curva de Lorenz com e sem o capital atípico; a diagonal indica igualdade perfeita."
+#| layout-ncol: 2
+#| fig-width: 5
+#| fig-height: 4
+
+ggplot(empresas, aes(x = log10_capital)) +
+  geom_histogram(bins = 40, fill = PRIMARY_COLOR, color = "white", linewidth = 0.2) +
+  geom_vline(xintercept = log10(kpis$median_capital),
+             color = ACCENT_COLOR, linetype = "dashed", linewidth = 0.8) +
+  scale_x_continuous(breaks = 5:12, labels = rotulos_log) +
+  scale_y_continuous(labels = label_number(big.mark = ".", decimal.mark = ",")) +
+  labs(x = "Capital social (R$, escala log)", y = "Empresas")
+
+bind_rows(
+  mutate(gini$lorenz_df, base = "Base completa"),
+  mutate(gini_sens$lorenz_df, base = "Sem capital atípico")
+) |>
+  ggplot(aes(x = p, y = lorenz, color = base)) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dotted", color = MUTED_COLOR) +
+  geom_line(linewidth = 0.9) +
+  scale_color_manual(values = c("Base completa" = PRIMARY_COLOR,
+                                "Sem capital atípico" = ACCENT_COLOR), name = NULL) +
+  scale_x_continuous(labels = label_percent()) +
+  scale_y_continuous(labels = label_percent()) +
+  coord_equal() +
+  labs(x = "Proporção acumulada de empresas", y = "Proporção acumulada do capital") +
+  theme(legend.position = "bottom")
+```
+
+A @tbl-sensibilidade compara as medidas de posição e de concentração com e sem o capital atípico. Os `r n_atipico` registros atípicos representam apenas `r fmt_num(pct_atipico)`% das empresas, mas somam `r fmt_pct(pct_cap_atip)` de todo o capital declarado. Por isso, a média cai de `r fmt_mi(kpis$mean_capital)` para `r fmt_mi(kpis_sens$mean_capital)` quando eles são excluídos, enquanto a mediana permanece a mesma. O índice de Gini passa de `r fmt_num(gini$gini, 3)` para `r fmt_num(gini_sens$gini, 3)`, e a participação do 1% com maior capital, de `r fmt_pct(gini$top_1_pct_share)` para `r fmt_pct(gini_sens$top_1_pct_share)`.
+
+```{r}
+#| label: tbl-sensibilidade
+#| tbl-cap: "Medidas do capital social com a base completa e sem o capital atípico."
+
+tibble(
+  Medida = c("Empresas", "Média", "Mediana", "Índice de Gini",
+             "Participação do 1% com maior capital",
+             "Participação dos 10% com maior capital"),
+  `Base completa` = c(
+    format_int(kpis$n_companies), format_brl(kpis$mean_capital),
+    format_brl(kpis$median_capital), fmt_num(gini$gini, 3),
+    fmt_pct(gini$top_1_pct_share), fmt_pct(gini$top_10_pct_share)
+  ),
+  `Sem capital atípico` = c(
+    format_int(kpis_sens$n_companies), format_brl(kpis_sens$mean_capital),
+    format_brl(kpis_sens$median_capital), fmt_num(gini_sens$gini, 3),
+    fmt_pct(gini_sens$top_1_pct_share), fmt_pct(gini_sens$top_10_pct_share)
+  )
+) |>
+  kbl(booktabs = TRUE, align = "lrr") |>
+  kable_styling(
+    bootstrap_options = c("striped", "condensed"),
+    latex_options = "hold_position",
+    full_width = FALSE
+  )
+```
+
+Mesmo sem os registros atípicos, a concentração continua muito alta, como mostra a @fig-capital-2: os 10% com maior capital ainda reúnem `r fmt_pct(gini_sens$top_10_pct_share)` do total. Sendo assim, a desigualdade é uma característica real da base, e não apenas um efeito dos registros atípicos. Esses registros determinam quase todo o valor das medidas baseadas em somas, o que justifica o uso da mediana e de métodos baseados em postos nas seções seguintes.
+
 ## Capital Social por Porte {#sec-res-porte}
+
+```{r}
+#| label: res-porte-calculos
+#| include: false
+
+cores_porte <- setNames(unname(SIZE_PALETTE), levels(empresas$porte))
+
+# Contagem de atípicos e média sem atípicos em cada porte
+extra_porte <- empresas |>
+  group_by(grupo = as.character(porte)) |>
+  summarise(
+    n_atipico  = sum(capital_atipico),
+    media_sens = mean(capital_stock[!capital_atipico]),
+    .groups = "drop"
+  )
+
+resumo_porte <- compute_grouped_summary(empresas, "porte") |>
+  left_join(extra_porte, by = "grupo") |>
+  mutate(grupo = factor(grupo, levels = levels(empresas$porte))) |>
+  arrange(grupo)
+
+kw        <- run_nonparametric_tests(empresas, "porte", p_adjust_method = "holm")
+kw_omni   <- kw$omnibus
+p_max_par <- max(kw$pairwise$p_ajustado)
+
+med_porte   <- setNames(resumo_porte$mediana, resumo_porte$grupo)
+media_porte <- setNames(resumo_porte$media, resumo_porte$grupo)
+media_sens  <- setNames(resumo_porte$media_sens, resumo_porte$grupo)
+n_atip_porte <- setNames(resumo_porte$n_atipico, resumo_porte$grupo)
+```
+
+A @tbl-porte resume o capital social em cada porte. As microempresas formam o maior grupo (`r fmt_pct(resumo_porte$pct[1])` da base). O capital mediano cresce com o porte, mas de forma desigual.
+
+```{r}
+#| label: tbl-porte
+#| tbl-cap: "Capital social por porte: frequência, quartis e número de registros atípicos."
+
+resumo_porte |>
+  transmute(
+    Porte             = as.character(grupo),
+    Empresas          = format_int(n),
+    `%`               = fmt_num(pct, 1),
+    Q1                = format_brl(q1),
+    Mediana           = format_brl(mediana),
+    Q3                = format_brl(q3),
+    `Capital atípico` = format_int(n_atipico)
+  ) |>
+  kbl(booktabs = TRUE, align = "lrrrrrr") |>
+  kable_styling(
+    bootstrap_options = c("striped", "condensed"),
+    latex_options = "hold_position",
+    full_width = FALSE
+  )
+```
+
+```{r}
+#| label: fig-porte
+#| fig-cap: "Distribuição do capital social por porte, na escala logarítmica."
+#| fig-width: 7
+#| fig-height: 3.8
+
+ggplot(empresas, aes(x = porte, y = log10_capital, fill = porte)) +
+  geom_violin(alpha = 0.35, color = NA, scale = "width") +
+  geom_boxplot(width = 0.18, outlier.shape = NA, fill = "white") +
+  scale_fill_manual(values = cores_porte, guide = "none") +
+  scale_y_continuous(breaks = 5:12, labels = rotulos_log) +
+  labs(x = NULL, y = "Capital social (R$, escala log)")
+```
+
+A @fig-porte mostra que as três distribuições se sobrepõem bastante. Isso é coerente com a forma de classificação do cadastro, em que o porte é definido pelo faturamento da empresa, e não pelo capital declarado. O teste de Kruskal e Wallis rejeita a hipótese de que o capital tem a mesma distribuição nos três portes (H = `r format_int(round(kw_omni$estatistica_h))`, gl = `r kw_omni$gl`, `r fmt_p(kw_omni$p_valor)`). Todas as comparações par a par também foram significativas após a correção de Holm (`r fmt_p(p_max_par)` em todos os casos). Com mais de 140 mil empresas, porém, até a diferença de R\$ 50 mil entre as medianas de microempresas e de empresas de pequeno porte resulta significativa. Do ponto de vista prático, a separação relevante ocorre entre esses dois grupos e o grupo demais.
+
+As médias por porte ilustram mais uma vez o efeito do capital atípico. Com a base completa, a média das empresas de pequeno porte (`r fmt_mi(media_porte[["Pequeno porte"]])`) supera a do grupo demais (`r fmt_mi(media_porte[["Demais"]])`), resultado puxado pelos `r n_atip_porte[["Pequeno porte"]]` registros atípicos, que concentra a maior parte deles. Sem esses registros, a ordem dos portes de empresa segue o esperado: `r fmt_mi(media_sens[["Microempresa"]])` nas microempresas, `r fmt_mi(media_sens[["Pequeno porte"]])` nas de pequeno porte e `r fmt_mi(media_sens[["Demais"]])` no grupo demais.
 
 ## Associação entre Perfil Societário e Porte {#sec-res-associacao}
 
+```{r}
+#| label: res-associacao-calculos
+#| include: false
+
+# Tradução das categorias mais frequentes
+rotulos_natureza <- c(
+  "Limited Liability Business Company (LLC)"        = "Sociedade empresária limitada",
+  "Sole Proprietorship"                             = "Empresário individual",
+  "Privately Held Corporation"                      = "Sociedade anônima fechada",
+  "Silent Partnership"                              = "Sociedade em conta de participação",
+  "Simple Limited Partnership"                      = "Sociedade simples limitada",
+  "Individual Limited Liability Company (Business)" = "EIRELI (natureza empresária)",
+  "Outros (cauda longa)"                            = "Outras"
+)
+rotulos_qualificacao <- c(
+  "Managing Partner / Partner-Administrator" = "Sócio administrador",
+  "Administrator / Manager"                  = "Administrador",
+  "Entrepreneur / Business Owner"            = "Empresário",
+  "Director / Officer"                       = "Diretor",
+  "President / Chair"                        = "Presidente",
+  "Beneficial Owner (individual) resident or domiciled in Brazil" = "Beneficiário final residente",
+  "Outros (cauda longa)"                     = "Outras"
+)
+
+assoc_nat  <- compute_contingency_analysis(empresas, "porte", "legal_nature", top_k = 6L)
+assoc_qual <- compute_contingency_analysis(empresas, "porte", "owner_qualification", top_k = 6L)
+
+# Percentual de uma célula: "prop_coluna" = % da categoria que está no porte;
+# "prop_linha" = % do porte que pertence à categoria
+celula <- function(assoc, porte, categoria, tipo = "prop_coluna") {
+  assoc$cell_df |>
+    filter(cat_1 == porte, cat_2 == categoria) |>
+    pull(all_of(tipo))
+}
+
+ei_sao_micro   <- celula(assoc_nat, "Microempresa", "Sole Proprietorship")
+micro_sao_ei   <- celula(assoc_nat, "Microempresa", "Sole Proprietorship", "prop_linha")
+sa_sao_demais  <- celula(assoc_nat, "Demais", "Privately Held Corporation")
+scp_sao_demais <- celula(assoc_nat, "Demais", "Silent Partnership")
+peq_sao_ltda   <- celula(assoc_nat, "Pequeno porte", "Limited Liability Business Company (LLC)", "prop_linha")
+adm_sao_demais <- celula(assoc_qual, "Demais", "Administrator / Manager")
+emp_sao_micro  <- celula(assoc_qual, "Microempresa", "Entrepreneur / Business Owner")
+dir_sao_demais <- celula(assoc_qual, "Demais", "Director / Officer")
+pre_sao_demais <- celula(assoc_qual, "Demais", "President / Chair")
+```
+
+A @tbl-associacao apresenta os testes de independência entre o porte e as duas variáveis de perfil societário. As duas associações são significativas, mas diferem em intensidade: o V de Cramér é de `r fmt_num(assoc_nat$cramers_v, 3)` para a natureza jurídica e de `r fmt_num(assoc_qual$cramers_v, 3)` para a qualificação do responsável, valores que indicam associação entre moderada e moderada a forte.
+
+```{r}
+#| label: tbl-associacao
+#| tbl-cap: "Testes qui quadrado de independência entre o porte e as variáveis de perfil societário."
+
+tibble(
+  `Variável cruzada com o porte` = c("Natureza jurídica", "Qualificação do responsável"),
+  `Qui quadrado` = c(fmt_num(assoc_nat$chi_sq, 0), fmt_num(assoc_qual$chi_sq, 0)),
+  gl             = c(assoc_nat$df, assoc_qual$df),
+  `Valor p`      = str_remove(c(fmt_p(assoc_nat$p_value), fmt_p(assoc_qual$p_value)), "^p (= )?"),
+  `V de Cramér`  = c(fmt_num(assoc_nat$cramers_v, 3), fmt_num(assoc_qual$cramers_v, 3))
+) |>
+  kbl(booktabs = TRUE, align = "lrrrr") |>
+  kable_styling(
+    bootstrap_options = c("striped", "condensed"),
+    latex_options = "hold_position",
+    full_width = FALSE
+  )
+```
+
+Os resíduos padronizados da @fig-residuos mostram onde a associação se concentra. No cruzamento com a natureza jurídica, o maior resíduo positivo está na combinação entre empresário individual e microempresa: `r fmt_pct(ei_sao_micro)` dos empresários individuais são microempresas, e eles correspondem a `r fmt_pct(micro_sao_ei)` de todas as microempresas. No extremo oposto, `r fmt_pct(sa_sao_demais)` das sociedades anônimas fechadas e `r fmt_pct(scp_sao_demais)` das sociedades em conta de participação estão no grupo demais. As empresas de pequeno porte, por sua vez, são quase todas sociedades empresárias limitadas (`r fmt_pct(peq_sao_ltda)`). O padrão observado reflete a regra de enquadramento, já que sociedades por ações não podem ser classificadas como microempresa ou empresa de pequeno porte.
+
+```{r}
+#| label: fig-residuos
+#| fig-cap: "Resíduos padronizados ajustados do cruzamento do porte com a natureza jurídica e com a qualificação do responsável. Valores positivos indicam combinações mais frequentes do que o esperado sob independência."
+#| fig-width: 8
+#| fig-height: 4.2
+
+ordem_categorias <- c(
+  setdiff(unique(c(rotulos_natureza, rotulos_qualificacao)), "Outras"), "Outras"
+)
+
+bind_rows(
+  assoc_nat$cell_df |>
+    mutate(painel = "Natureza jurídica", categoria = rotulos_natureza[cat_2]),
+  assoc_qual$cell_df |>
+    mutate(painel = "Qualificação do responsável", categoria = rotulos_qualificacao[cat_2])
+) |>
+  mutate(
+    porte     = factor(cat_1, levels = levels(empresas$porte)),
+    categoria = factor(categoria, levels = rev(ordem_categorias))
+  ) |>
+  ggplot(aes(x = porte, y = categoria, fill = residuo_padronizado)) +
+  geom_tile(color = "white", linewidth = 0.6) +
+  geom_text(aes(label = fmt_num(residuo_padronizado, 0)), size = 3) +
+  scale_fill_gradient2(low = PRIMARY_COLOR, mid = "white", high = ACCENT_COLOR,
+                       limits = c(-100, 100), oob = squish, name = "Resíduo") +
+  facet_wrap(~painel, scales = "free_y", ncol = 2) +
+  labs(x = NULL, y = NULL) +
+  theme(
+    panel.grid = element_blank(),
+    axis.text.x = element_text(angle = 20, hjust = 1),
+    legend.position = "bottom"
+  )
+```
+
+A associação mais forte com a qualificação do responsável segue a mesma lógica. A qualificação de empresário acompanha a natureza de empresário individual, e `r fmt_pct(emp_sao_micro)` dos casos estão em microempresas. Já os responsáveis qualificados como administrador (`r fmt_pct(adm_sao_demais)`), diretor (`r fmt_pct(dir_sao_demais)`) e presidente (`r fmt_pct(pre_sao_demais)`) estão quase todos no grupo demais, pois essas funções são típicas de sociedades anônimas e de empresas com estrutura de gestão separada dos sócios. Os resultados também indicam que o porte está mais ligado à forma de organização da empresa do que ao valor do capital declarado, acompanhando a sobreposição observada na @sec-res-porte.
+
 ## Padrões na Razão Social {#sec-res-nomes}
+
+```{r}
+#| label: res-nomes-calculos
+#| include: false
+
+sufixos <- compute_grouped_summary(empresas, "legal_suffix") |>
+  filter(n >= 100)
+tokens        <- compute_top_name_tokens(empresas, top_n = 15L)
+mediana_geral <- median(empresas$capital_stock)
+
+# Concordância entre o sufixo do nome e a natureza jurídica declarada
+concordancia <- function(natureza, sufixo) {
+  100 * mean(empresas$legal_suffix[empresas$legal_nature == natureza] == sufixo)
+}
+conc_ltda <- concordancia("Limited Liability Business Company (LLC)", "LTDA / Limitada")
+conc_sa   <- concordancia("Privately Held Corporation", "S/A")
+conc_ei   <- concordancia("Sole Proprietorship", "Outros / Sem sufixo")
+
+med_suf <- setNames(sufixos$mediana, sufixos$grupo)
+
+fmt_brl_curto <- function(x) {
+  ifelse(x >= 1e6,
+         paste0("R$ ", trimws(fmt_num(x / 1e6, 2)), " mi"),
+         paste0("R$ ", trimws(fmt_num(x / 1e3, 0)), " mil"))
+}
+```
+
+O sufixo extraído da razão social coincide com a natureza jurídica declarada em `r fmt_pct(conc_ltda)` das sociedades empresárias limitadas (LTDA ou Limitada) e em `r fmt_pct(conc_sa)` das sociedades anônimas fechadas (S/A), enquanto `r fmt_pct(conc_ei)` dos empresários individuais não usam sufixo societário. Como mostra a @tbl-sufixos, as empresas com S/A têm capital mediano de `r format_brl(med_suf[["S/A"]])`, mais de dez vezes o das limitadas.
+
+```{r}
+#| label: tbl-sufixos
+#| tbl-cap: "Sufixos societários extraídos da razão social (sufixos com ao menos 100 empresas)."
+
+sufixos |>
+  transmute(
+    Sufixo            = grupo,
+    Empresas          = format_int(n),
+    `%`               = fmt_num(pct, 1),
+    `Capital mediano` = format_brl(mediana)
+  ) |>
+  kbl(booktabs = TRUE, align = "lrrr") |>
+  kable_styling(
+    bootstrap_options = c("striped", "condensed"),
+    latex_options = "hold_position",
+    full_width = FALSE
+  )
+```
+
+Os termos mais frequentes nos nomes, apresentados na @fig-termos, separam dois perfis, os ligados a atividades operacionais, como COMERCIO, SERVICOS e TRANSPORTES, têm capital mediano igual ou inferior à mediana geral de `r format_brl(mediana_geral)`. Já os termos associados à gestão de patrimônio, como PARTICIPACOES, HOLDING, SPE, BENS e ADMINISTRACAO, têm medianas próximas de R\$ 1 milhão. Sobrenomes como SILVA e SANTOS também aparecem entre os mais frequentes, que são empresas registradas com o nome do titular.
+
+```{r}
+#| label: fig-termos
+#| fig-cap: "Termos mais frequentes na razão social, grafados como no cadastro, com o capital mediano das empresas que os utilizam."
+#| fig-width: 7
+#| fig-height: 3.8
+
+tokens |>
+  mutate(grupo = if_else(mediana_capital > mediana_geral,
+                         "Acima da mediana geral",
+                         "Igual ou abaixo da mediana geral")) |>
+  ggplot(aes(x = ocorrencias, y = fct_reorder(termo, ocorrencias), fill = grupo)) +
+  geom_col(width = 0.7) +
+  geom_text(aes(label = fmt_brl_curto(mediana_capital)),
+            hjust = -0.1, size = 2.9, color = "grey25") +
+  scale_fill_manual(values = c("Acima da mediana geral" = ACCENT_COLOR,
+                               "Igual ou abaixo da mediana geral" = PRIMARY_COLOR),
+                    name = NULL) +
+  scale_x_continuous(labels = label_number(big.mark = ".", decimal.mark = ","),
+                     expand = expansion(mult = c(0, 0.18))) +
+  labs(x = "Ocorrências na razão social", y = NULL) +
+  theme(legend.position = "bottom", panel.grid.major.y = element_blank())
+```
 
 # Conclusão {#sec-conclusao}
 

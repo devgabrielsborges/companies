@@ -1,0 +1,202 @@
+---
+title: "Capital Social e Perfil Societário de Empresas Brasileiras: Uma Análise Estatística"
+subtitle: "CE302: Elementos de Programação para Estatística"
+author:
+  - name: "João Gabriel Farias Nascimento"
+    affiliation: "Departamento de Estatística, UFPR"
+  - name: "Gabriel Souza Borges"
+    affiliation: "Departamento de Estatística, UFPR"
+date: today
+date-format: "DD/MM/YYYY"
+lang: pt
+format:
+  html:
+    toc: true
+    toc-title: "Sumário"
+    toc-depth: 3
+    number-sections: true
+    theme: cosmo
+    code-fold: true
+    code-summary: "Ver código"
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    embed-resources: true
+  pdf:
+    toc: true
+    toc-title: "Sumário"
+    number-sections: true
+    fontsize: 11pt
+    geometry: "margin=2.5cm"
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    echo: false
+bibliography: referencias.bib
+csl: abnt.csl
+execute:
+  echo: true
+  warning: false
+  message: false
+  cache: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+# Pacotes
+library(tidyverse)
+library(knitr)
+library(kableExtra)
+library(scales)
+
+# Motor compartilhado com o aplicativo Shiny (mesma fonte de cálculo)
+source(file.path("..", "R", "01_data_prep.R"))
+source(file.path("..", "R", "02_stats_engine.R"))
+source(file.path("..", "R", "03_plot_helpers.R"))
+
+prep <- get_prepared_data(
+  rds_path = file.path("..", "data", "processed", "companies_prep.rds"),
+  raw_dir  = file.path("..", "data", "raw")
+)
+empresas <- prep$companies
+
+theme_set(theme_minimal(base_size = 11))
+set.seed(42)
+```
+
+# Introdução {#sec-intro}
+
+# Materiais e Métodos {#sec-metodos}
+
+## Conjunto de Dados {#sec-dados}
+
+Os dados analisados foram disponibilizados pelo projeto TidyTuesday na edição de 27 de janeiro de 2026 [@tidytuesday2026], com curadoria de Marcelo Silva. A base tem origem no Cadastro Nacional da Pessoa Jurídica (CNPJ), mantido pela Receita Federal e publicado no Portal Brasileiro de Dados Abertos [@receita2026cnpj]. Na curadoria, os registros foram complementados com três tabelas auxiliares de códigos (natureza jurídica, qualificação do responsável e porte) e restritos às empresas com capital social declarado superior a R\$ 150.000. Esse recorte define a população de referência deste estudo: os resultados descrevem empresas com capital acima deste piso, e não o conjunto completo de empresas brasileiras.
+
+```{r}
+#| label: resumo-dados
+#| include: false
+
+# Formatação numérica no padrão brasileiro para o texto dinâmico
+fmt_num <- function(x, d = 2) {
+  format(round(x, d), nsmall = d, big.mark = ".", decimal.mark = ",")
+}
+
+n_empresas <- nrow(empresas)
+n_nat_tot  <- nrow(prep$lookup$legal_nature)
+n_nat_obs  <- n_distinct(empresas$legal_nature)
+n_qual_tot <- nrow(prep$lookup$qualifications)
+n_qual_obs <- n_distinct(empresas$owner_qualification)
+n_na       <- sum(is.na(empresas[, 1:6]))
+n_dup_id   <- sum(duplicated(empresas$company_id))
+cap_min    <- min(empresas$capital_stock)
+cap_max    <- max(empresas$capital_stock)
+```
+
+O arquivo principal reúne `r format_int(n_empresas)` empresas descritas por seis variáveis, apresentadas na @tbl-dicionario. Não foram encontrados valores ausentes (`r n_na` células) nem identificadores repetidos (`r n_dup_id` casos), e o capital social varia de `r format_brl(cap_min)` a `r format_brl(cap_max)`. Das `r n_nat_tot` naturezas jurídicas previstas na tabela auxiliar, apenas `r n_nat_obs` ocorrem na base; das `r n_qual_tot` qualificações possíveis, ocorrem `r n_qual_obs`.
+
+```{r}
+#| label: tbl-dicionario
+#| tbl-cap: "Dicionário das variáveis do arquivo principal."
+
+tribble(
+  ~Variável,             ~Tipo,                      ~Descrição,
+  "company_id",          "Numérica (identificador)", "Raiz do CNPJ, com 8 dígitos; chave primária",
+  "company_name",        "Texto",                    "Razão social registrada",
+  "legal_nature",        "Categórica nominal",       "Natureza jurídica da empresa",
+  "owner_qualification", "Categórica nominal",       "Qualificação do responsável pela empresa",
+  "capital_stock",       "Numérica contínua",        "Capital social declarado, em reais",
+  "company_size",        "Categórica ordinal",       "Porte: microempresa, pequeno porte ou demais"
+) |>
+  kbl(booktabs = TRUE) |>
+  kable_styling(
+    bootstrap_options = c("striped", "condensed"),
+    latex_options = "hold_position",
+    full_width = FALSE
+  ) |>
+  column_spec(3, width = "7cm")
+```
+
+## Preparação dos Dados {#sec-preparacao}
+
+A leitura, a validação e a criação de variáveis derivadas foram feitas pelas funções do módulo `R/01_data_prep.R`, compartilhado com o aplicativo Shiny. Esse módulo verifica a presença das colunas esperadas, a ausência de valores faltantes, a unicidade de `company_id` e a correspondência de cada categoria com as tabelas auxiliares. Em seguida, cria as variáveis usadas nas análises: o logaritmo na base 10 do capital social, o natureza jurídicao extraído da razão social (como LTDA ou S/A) e um indicador de valor discrepante pelo critério de Tukey, aplicado à escala logarítmica.
+
+```{r}
+#| label: preparacao
+
+LIMIAR_ATIPICO <- 1e10
+
+empresas <- empresas |>
+  mutate(
+    porte = fct_recode(
+      company_size,
+      "Microempresa"  = "micro-enterprise",
+      "Pequeno porte" = "small-enterprise",
+      "Demais"        = "other"
+    ),
+    capital_atipico = capital_stock >= LIMIAR_ATIPICO
+  )
+
+# Base usada na análise de sensibilidade
+empresas_sens <- filter(empresas, !capital_atipico)
+
+n_atipico     <- sum(empresas$capital_atipico)
+pct_atipico   <- 100 * n_atipico / n_empresas
+n_placeholder <- sum(empresas$capital_stock >= 999999999000)
+n_cem_bi      <- sum(empresas$capital_stock == 1e11)
+n_atip_peq    <- sum(empresas$capital_atipico & empresas$porte != "Demais")
+n_out_iqr     <- sum(empresas$is_outlier_log_iqr)
+```
+
+O critério de Tukey marca `r format_int(n_out_iqr)` empresas como discrepantes na escala logarítmica. Entre elas, porém, a exploração revelou um grupo de valores pouco plausíveis: `r n_placeholder` empresas declaram capital de exatamente R\$ 999.999.999.999, o maior valor possível com doze dígitos, e `r n_cem_bi` declaram exatamente R\$ 100 bilhões. Dos `r n_atipico` registros com capital igual ou superior a R\$ 10 bilhões, `r n_atip_peq` estão classificados como microempresa ou empresa de pequeno porte, combinação incompatível com valores dessa magnitude. Esses padrões sugerem preenchimento erro de digitação no cadastro.
+
+Como não é possível recuperar o valor correto, esses registros não foram excluídos. Eles foram identificados pela variável `capital_atipico`, que abrange `r fmt_num(pct_atipico)`% da base. As medidas sensíveis a valores extremos (média, índice de Gini e participação das maiores empresas) são apresentadas com e sem esse grupo na @sec-res-capital, enquanto as análises baseadas em postos e em frequências usam a base completa. Por fim, os rótulos de porte foram traduzidos para o português.
+
+## Técnicas Estatísticas {#sec-tecnicas}
+
+A forte assimetria do capital social orientou a escolha de métodos robustos e não paramétricos, organizados segundo as quatro questões investigadas.
+
+**Distribuição e concentração -** O capital social foi descrito por quantis, coeficientes de assimetria e curtose e histograma na escala logarítmica. A concentração foi representada pela curva de Lorenz e resumida pelo índice de Gini, calculado sobre os valores ordenados $x_{(1)} \le \dots \le x_{(n)}$ como
+
+$$
+G = \frac{2\sum_{i=1}^{n} i\,x_{(i)}}{n\sum_{i=1}^{n} x_{(i)}} - \frac{n+1}{n},
+$$
+
+em que $G = 0$ indica capital igualmente distribuído e valores próximos de 1 indicam concentração máxima.
+
+**Comparação entre portes -** Utilizou-se o teste de Kruskal e Wallis, com tamanho de efeito $\varepsilon^2 = H(n+1)/(n^2-1)$, em que $H$ é a estatística do teste. Com uma amostra desse tamanho, diferenças pequenas já produzem valores p muito baixos; por isso, a interpretação se apoia principalmente no tamanho de efeito. As comparações par a par usaram o teste de Mann e Whitney, com correção de Holm para múltiplos testes.
+
+**Associação entre variáveis categóricas -** A independência entre porte, natureza jurídica e qualificação do responsável foi avaliada pelo teste qui quadrado de Pearson. A intensidade da associação foi medida pelo V de Cramér, $V = \sqrt{\chi^2 / \left(n \min(r-1,\, c-1)\right)}$, e os resíduos padronizados ajustados indicaram as combinações que mais se afastam da independência. Em cada variável, foram mantidas as seis categorias mais frequentes, e as demais foram agrupadas em "Outros".
+
+**Razão social -** Foram contados os sufixos societários e os termos mais frequentes nos nomes, desconsiderando palavras de ligação e siglas societárias, e comparado o capital mediano entre esses grupos.
+
+Adotou-se nível de significância de 5%. As análises foram conduzidas no R [@R2024], com os pacotes `tidyverse` [@Wickham2019], `ggplot2` [@Wickham2016] e `kableExtra` [@kableExtra], e o relatório foi produzido com Quarto [@quarto]. As funções estatísticas estão no módulo `R/02_stats_engine.R`, o mesmo usado pelo aplicativo Shiny, de modo que os valores do relatório e do aplicativo coincidem. A @tbl-mapa-app relaciona cada seção de resultados às abas correspondentes do aplicativo; a aba 10 permite ainda a consulta livre aos registros.
+
+| Seção | Tema | Abas do aplicativo |
+|:---|:---|:---|
+| @sec-res-capital | Distribuição e concentração do capital | 1 (Panorama Geral), 2 (Capital Social) e 7 (Concentração) |
+| @sec-res-porte | Capital social por porte | 3 (Porte Empresarial) e 9 (Testes Estatísticos) |
+| @sec-res-associacao | Perfil societário e porte | 4 (Natureza Jurídica), 5 (Qualificação) e 6 (Associações) |
+| @sec-res-nomes | Razão social | 8 (Nomenclatura) |
+
+: Correspondência entre as seções de resultados e as abas do aplicativo Shiny. {#tbl-mapa-app}
+
+# Resultados e Discussão {#sec-resultados}
+
+## Distribuição e Concentração do Capital Social {#sec-res-capital}
+
+## Capital Social por Porte {#sec-res-porte}
+
+## Associação entre Perfil Societário e Porte {#sec-res-associacao}
+
+## Padrões na Razão Social {#sec-res-nomes}
+
+# Conclusão {#sec-conclusao}
+
+::: {.callout-note}
+# Declaração de Uso de Inteligência Artificial
+:::
+
+# Referências {.unnumbered}
+
+::: {#refs}
+:::

@@ -29,3 +29,7 @@ Thumbs.db
 *.tmp
 *.swp
 .env
+
+# ETC
+relatorio/*_files/
+relatorio/.quarto/

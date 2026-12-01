@@ -30,6 +30,11 @@ format:
     fig-cap-location: bottom
     tbl-cap-location: top
     echo: false
+    fig-pos: "H"
+    include-in-header:
+      text: |
+        \usepackage{float}
+        \floatplacement{table}{H}
 bibliography: referencias.bib
 csl: abnt.csl
 execute:

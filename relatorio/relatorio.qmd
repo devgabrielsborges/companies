@@ -128,7 +128,7 @@ tribble(
 
 ## Preparação dos Dados {#sec-preparacao}
 
-A leitura, a validação e a criação de variáveis derivadas foram feitas pelas funções do módulo `R/01_data_prep.R`, compartilhado com o aplicativo Shiny. Esse módulo verifica a presença das colunas esperadas, a ausência de valores faltantes, a unicidade de `company_id` e a correspondência de cada categoria com as tabelas auxiliares. Em seguida, cria as variáveis usadas nas análises: o logaritmo na base 10 do capital social, natureza jurídicao extraído da razão social (LTDA ou S/A) e um indicador de valor discrepante pelo critério de Tukey, aplicado à escala logarítmica.
+A leitura, a validação e a criação de variáveis derivadas foram feitas pelas funções do módulo `R/01_data_prep.R`, compartilhado com o aplicativo Shiny. Esse módulo verifica a presença das colunas esperadas, a ausência de valores faltantes, a unicidade de `company_id` e a correspondência de cada categoria com as tabelas auxiliares. Em seguida, cria as variáveis usadas nas análises: o logaritmo na base 10 do capital social, natureza jurídica extraída da razão social (LTDA ou S/A) e um indicador de valor discrepante pelo critério de Tukey, aplicado à escala logarítmica.
 
 ```{r}
 #| label: preparacao
@@ -552,15 +552,14 @@ O teste de Kruskal e Wallis indicou diferença no capital entre os portes com ta
 Como a base inclui apenas empresas com capital acima de R\$ 150 mil, os resultados acabam tendo algumas limitações, de modo que as conclusões não se estendem ao conjunto das empresas brasileiras. O capital é autodeclarado e contém erros evidentes de preenchimento, que foram identificados e registrados ao longo do projeto. Além disso, a análise feita é descritiva e associativa, sem intenção de apresentar uma relação de causalidade, e não considera atributos como a atividade econômica, a localização ou a data de abertura, que são ausentes na base. A inclusão dessas variáveis, disponíveis nos dados completos do CNPJ, pode ser caminho para uma análise futura.
 
 ::: {.callout-note}
-# Declaração de Uso de Inteligência Artificial
-::: {.callout-note}
-# Declaração de Uso de Inteligência Artificial
+# **Declaração de Uso de Inteligência Artificial**
 
 Ferramentas de inteligência artificial generativa foram utilizadas como apoio ao longo do trabalho, ajudando com o direcionamento e quais caminhos seguir a partir dos dados do dataset. Todo o conteúdo gerado foi revisado e editado, e nos responsabilizamos pelas análises, interpretações e conclusões apresentadas.
 
 **Gabriel Souza Borges:** direcionamento das perguntas de pesquisa a partir dos dados, auxílio na condução da análise exploratória dos dados, criação das funções de preprocessamento e limpeza dos dados, criação de funções auxiliares e depuração do aplicativo Shiny.
 
 **João Gabriel Farias Nascimento:** Geração da estrutura do relatório conforme o template disponibilizado no UFPR Virtual, formatação das tabelas no relatório, padronização das mensagens de commit, revisão do código.
+:::
 
 # Prompts Utilizados {.unnumbered}
 
@@ -601,8 +600,6 @@ Os prompts abaixo resumem as solicitações feitas às ferramentas de inteligên
 **8. Revisão geral**
 
 > Revise o código R do projeto e o relatório .qmd: aponte erros, más práticas, trechos repetidos, problemas de legibilidade ou desempenho. Sugira correções objetivas.
-
-:::
 
 # Referências {.unnumbered}
 

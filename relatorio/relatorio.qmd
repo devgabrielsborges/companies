@@ -553,6 +553,55 @@ Como a base inclui apenas empresas com capital acima de R\$ 150 mil, os resultad
 
 ::: {.callout-note}
 # Declaração de Uso de Inteligência Artificial
+::: {.callout-note}
+# Declaração de Uso de Inteligência Artificial
+
+Ferramentas de inteligência artificial generativa foram utilizadas como apoio ao longo do trabalho, ajudando com o direcionamento e quais caminhos seguir a partir dos dados do dataset. Todo o conteúdo gerado foi revisado e editado, e nos responsabilizamos pelas análises, interpretações e conclusões apresentadas.
+
+**Gabriel Souza Borges:** direcionamento das perguntas de pesquisa a partir dos dados, auxílio na condução da análise exploratória dos dados, criação das funções de preprocessamento e limpeza dos dados, criação de funções auxiliares e depuração do aplicativo Shiny.
+
+**João Gabriel Farias Nascimento:** Geração da estrutura do relatório conforme o template disponibilizado no UFPR Virtual, formatação das tabelas no relatório, padronização das mensagens de commit, revisão do código.
+
+# Prompts Utilizados {.unnumbered}
+
+Os prompts abaixo resumem as solicitações feitas às ferramentas de inteligência artificial e correspondem, na ordem, aos itens da declaração de uso.
+
+## Gabriel Souza Borges {.unnumbered}
+
+**1. Direcionamento e caminhos a seguir a partir dos dados do dataset**
+
+> Analise a estrutura, as variáveis e a qualidade do dataset em anexo e sugira perguntas de pesquisa e caminhos viáveis para seguir, justificando cada um com base nos dados disponíveis.
+
+**2. Auxílio na condução da análise exploratória dos dados**
+
+> Baseado nos resultados de estatística descritiva encontrados, explique o que posso extrair de cada achado e indique o próximo passo da análise.
+
+**3. Criação das funções de pré-processamento e limpeza dos dados**
+
+> Valide as funções que utilizei para limpeza e tratamento de valores ausentes e duplicados do dataset, se algo ficou de fora, crie novas funções se necessário. Documente cada função e inclua exemplos de uso.
+
+**4. Criação de funções auxiliares e depuração do aplicativo Shiny**
+
+> Crie funções auxiliares em R para o aplicativo Shiny e depure o código, traga a causa de cada erro e explique qual a saída para cada achado.
+
+## João Gabriel Farias Nascimento {.unnumbered}
+
+**5. Setup do relatório conforme o template do UFPR Virtual**
+
+> Com base no template enviado e na formatação padrão ABNT, me ajude a montar o setup do relatório, e também sugira seções com comentários indicando o conteúdo esperado em cada uma.
+
+**6. Formatação das tabelas no relatório**
+
+> Formate as tabelas do relatório com legendas (quando faltarem), alinhamento e casas decimais padronizadas.
+
+**7. Padronização de commits e cronograma**
+
+> Faça um cronograma de entrega para cada etapa do projeto, e gere um padrão de prefixo para os commits do projeto (doc, fix, etc). Para cada etapa avançada no cronograma, deixe o commit com o prefixo e eu complemento com a mensagem.
+
+**8. Revisão geral**
+
+> Revise o código R do projeto e o relatório .qmd: aponte erros, más práticas, trechos repetidos, problemas de legibilidade ou desempenho. Sugira correções objetivas.
+
 :::
 
 # Referências {.unnumbered}

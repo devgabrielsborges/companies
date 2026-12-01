@@ -43,13 +43,12 @@ execute:
 #| label: setup
 #| include: false
 
-# Pacotes
 library(tidyverse)
 library(knitr)
 library(kableExtra)
 library(scales)
 
-# Motor compartilhado com o aplicativo Shiny (mesma fonte de cálculo)
+# Dados compartilhados com o Shiny
 source(file.path("..", "R", "01_data_prep.R"))
 source(file.path("..", "R", "02_stats_engine.R"))
 source(file.path("..", "R", "03_plot_helpers.R"))
@@ -65,6 +64,17 @@ set.seed(42)
 ```
 
 # Introdução {#sec-intro}
+
+O capital social é o valor que os sócios se comprometem a aportar em uma empresa no momento de sua constituição, registrado no contrato ou estatuto social. No Brasil, essa informação faz parte do Cadastro Nacional da Pessoa Jurídica (CNPJ), mantido pela Receita Federal e publicado como dado aberto [@receita2026cnpj], ao lado de outros atributos cadastrais, como a natureza jurídica, a qualificação do responsável e o porte. Por serem declarados pelas próprias empresas, esses registros permitem traçar um perfil amplo do tecido empresarial brasileiro, mas os dados também estão sujeitos a erros de preenchimento, comprometendo a confiabilidade. O capital declarado não mede diretamente o tamanho econômico de uma empresa, já o porte, por exemplo, é atribuído com base no faturamento, e o capital pode ser definido livremente pelos sócios dentro das regras de cada forma jurídica. Isso levanta questões sobre como esse capital se distribui, até que ponto ele acompanha o porte e qual é o papel da forma de organização da empresa nessa relação.
+
+Este trabalho analisa mais de 140 mil empresas com capital social superior a R\$ 150 mil, a partir da base disponibilizada pelo projeto TidyTuesday [@tidytuesday2026]. A análise tem quatro objetivos:
+
+1. Descrever a distribuição e o grau de concentração do capital social.
+2. Comparar o capital social entre os portes de empresa.
+3. Avaliar a associação entre o porte e o perfil societário, representado pela natureza jurídica e pela qualificação do responsável.
+4. Verificar se a razão social traz informação sobre a forma jurídica e o capital das empresas.
+
+O relatório está organizado da seguinte forma. A @sec-metodos descreve os dados, a preparação da base e as técnicas estatísticas utilizadas. A @sec-resultados apresenta os resultados, organizados segundo os quatro objetivos, e a @sec-conclusao resume os principais achados e as limitações do estudo. Os resultados também podem ser explorados de forma interativa no aplicativo Shiny, disponível em <https://gabrielsborges.shinyapps.io/companies-eda/>.
 
 # Materiais e Métodos {#sec-metodos}
 
@@ -118,7 +128,7 @@ tribble(
 
 ## Preparação dos Dados {#sec-preparacao}
 
-A leitura, a validação e a criação de variáveis derivadas foram feitas pelas funções do módulo `R/01_data_prep.R`, compartilhado com o aplicativo Shiny. Esse módulo verifica a presença das colunas esperadas, a ausência de valores faltantes, a unicidade de `company_id` e a correspondência de cada categoria com as tabelas auxiliares. Em seguida, cria as variáveis usadas nas análises: o logaritmo na base 10 do capital social, o natureza jurídicao extraído da razão social (como LTDA ou S/A) e um indicador de valor discrepante pelo critério de Tukey, aplicado à escala logarítmica.
+A leitura, a validação e a criação de variáveis derivadas foram feitas pelas funções do módulo `R/01_data_prep.R`, compartilhado com o aplicativo Shiny. Esse módulo verifica a presença das colunas esperadas, a ausência de valores faltantes, a unicidade de `company_id` e a correspondência de cada categoria com as tabelas auxiliares. Em seguida, cria as variáveis usadas nas análises: o logaritmo na base 10 do capital social, natureza jurídicao extraído da razão social (LTDA ou S/A) e um indicador de valor discrepante pelo critério de Tukey, aplicado à escala logarítmica.
 
 ```{r}
 #| label: preparacao
@@ -147,7 +157,7 @@ n_atip_peq    <- sum(empresas$capital_atipico & empresas$porte != "Demais")
 n_out_iqr     <- sum(empresas$is_outlier_log_iqr)
 ```
 
-O critério de Tukey marca `r format_int(n_out_iqr)` empresas como discrepantes na escala logarítmica. Entre elas, porém, a exploração revelou um grupo de valores pouco plausíveis: `r n_placeholder` empresas declaram capital de exatamente R\$ 999.999.999.999, o maior valor possível com doze dígitos, e `r n_cem_bi` declaram exatamente R\$ 100 bilhões. Dos `r n_atipico` registros com capital igual ou superior a R\$ 10 bilhões, `r n_atip_peq` estão classificados como microempresa ou empresa de pequeno porte, combinação incompatível com valores dessa magnitude. Esses padrões sugerem preenchimento erro de digitação no cadastro.
+O critério de Tukey marca `r format_int(n_out_iqr)` empresas como discrepantes na escala logarítmica. Entre elas, porém, a exploração revelou um grupo de valores pouco plausíveis: `r n_placeholder` empresas declaram capital de exatamente R\$ 999.999.999.999, o maior valor possível com doze dígitos, e `r n_cem_bi` declaram exatamente R\$ 100 bilhões. Dos `r n_atipico` registros com capital igual ou superior a R\$ 10 bilhões, `r n_atip_peq` estão classificados como microempresa ou empresa de pequeno porte, combinação incompatível com valores dessa magnitude. Esses padrões sugerem erro de preenchimento no cadastro.
 
 Como não é possível recuperar o valor correto, esses registros não foram excluídos. Eles foram identificados pela variável `capital_atipico`, que abrange `r fmt_num(pct_atipico)`% da base. As medidas sensíveis a valores extremos (média, índice de Gini e participação das maiores empresas) são apresentadas com e sem esse grupo na @sec-res-capital, enquanto as análises baseadas em postos e em frequências usam a base completa. Por fim, os rótulos de porte foram traduzidos para o português.
 
@@ -534,6 +544,12 @@ tokens |>
 ```
 
 # Conclusão {#sec-conclusao}
+
+O capital social das empresas analisadas é extremamente concentrado. Metade das empresas declara até `r format_brl(kpis$median_capital)`, enquanto o índice de Gini chega a `r fmt_num(gini$gini, 3)`. Boa parte da concentração é dada por um pequeno grupo de registros atípicos, com valores pouco plausíveis e atribuídos a microempresas e empresas de pequeno porte. Mesmo sem esses registros, o Gini se mantém em `r fmt_num(gini_sens$gini, 3)` e os 10% com maior capital reúnem `r fmt_pct(gini_sens$top_10_pct_share)` do total, o que mostra que a desigualdade é uma característica real da base.
+
+O teste de Kruskal e Wallis indicou diferença no capital entre os portes com tamanho de efeito moderado ($\varepsilon^2$ = `r fmt_num(kw_omni$epsilon_quadrado, 3)`), concentrada na separação entre o grupo demais e os outros dois. Entre microempresas e empresas de pequeno porte, as distribuições se sobrepõem e a diferença tem pouca relevância prática. O porte se mostrou mais ligado à forma de organização da empresa, onde a natureza jurídica (V = `r fmt_num(assoc_nat$cramers_v, 3)`) e a qualificação do responsável (V = `r fmt_num(assoc_qual$cramers_v, 3)`) apresentaram associação moderada a forte com o porte. Os empresários individuais estão concentrados nas microempresas, as empresas de pequeno porte são quase todas sociedades limitadas, e as sociedades anônimas, dirigidas por administradores, diretores e presidentes, estão no grupo demais. A razão social confirma esse quadro, já que o sufixo coincide com a natureza jurídica na grande maioria dos casos, e os termos ligados à gestão de patrimônio, como PARTICIPACOES e HOLDING, aparecem em empresas com capital mediano mais alto.
+
+Como a base inclui apenas empresas com capital acima de R\$ 150 mil, os resultados acabam tendo algumas limitações, de modo que as conclusões não se estendem ao conjunto das empresas brasileiras. O capital é autodeclarado e contém erros evidentes de preenchimento, que foram identificados e registrados ao longo do projeto. Além disso, a análise feita é descritiva e associativa, sem intenção de apresentar uma relação de causalidade, e não considera atributos como a atividade econômica, a localização ou a data de abertura, que são ausentes na base. A inclusão dessas variáveis, disponíveis nos dados completos do CNPJ, pode ser caminho para uma análise futura.
 
 ::: {.callout-note}
 # Declaração de Uso de Inteligência Artificial

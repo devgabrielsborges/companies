@@ -46,7 +46,7 @@ mod_tab_09_ui <- function(id) {
     bslib::layout_columns(
       col_widths = c(6, 6),
       bslib::card(
-        bslib::card_header("Significância Pós-Hoc (-log10 p-ajustado)"),
+        bslib::card_header("Mediana e Intervalo Interquartil (Q1–Q3) por Grupo (log10)"),
         plotly::plotlyOutput(ns("plot_tests"), height = "400px")
       ),
       bslib::card(
@@ -87,39 +87,49 @@ mod_tab_09_server <- function(id, companies_df) {
     })
 
     output$plot_tests <- plotly::renderPlotly({
-      pw <- test_res_r()$pairwise
-      alpha_num <- as.numeric(input$alpha)
-      thresh <- -log10(alpha_num)
-
-      pw_plot <- pw |>
-        dplyr::slice_head(n = 15L) |>
+      grp_col <- input$group_factor
+      summ <- companies_df |>
+        dplyr::mutate(grp = forcats::fct_lump_n(factor(.data[[grp_col]]), n = 6L, other_level = "Outros")) |>
+        dplyr::group_by(grupo = as.character(.data$grp)) |>
+        dplyr::summarise(
+          n = dplyr::n(),
+          med_log = stats::median(.data$log10_capital),
+          q1_log = stats::quantile(.data$log10_capital, 0.25, names = FALSE),
+          q3_log = stats::quantile(.data$log10_capital, 0.75, names = FALSE),
+          med_brl = stats::median(.data$capital_stock),
+          .groups = "drop"
+        ) |>
+        dplyr::arrange(.data$med_log) |>
         dplyr::mutate(
-          par = paste(stringr::str_trunc(.data$grupo_1, 18), "vs.", stringr::str_trunc(.data$grupo_2, 18)),
-          neg_log10_p = -log10(pmax(.data$p_ajustado, 1e-300)),
-          significativo = ifelse(.data$p_ajustado < alpha_num, "Significativo", "Não significativo"),
-          par = factor(.data$par, levels = rev(.data$par))
+          grupo_curto = stringr::str_trunc(.data$grupo, 26),
+          grupo_curto = factor(.data$grupo_curto, levels = .data$grupo_curto)
         )
 
       p <- plotly::plot_ly(
-        data = pw_plot,
-        x = ~neg_log10_p,
-        y = ~par,
-        type = "bar",
-        orientation = "h",
-        color = ~significativo,
-        colors = c("Significativo" = PRIMARY_COLOR, "Não significativo" = MUTED_COLOR),
-        hovertemplate = "<b>%{y}</b><br>-log10(p_adj): %{x:.2f}<extra></extra>"
-      ) |>
-        plotly::layout(
-          shapes = list(
-            list(
-              type = "line", x0 = thresh, x1 = thresh, y0 = 0, y1 = 1,
-              yref = "paper", line = list(color = ACCENT_COLOR, dash = "dash", width = 2)
-            )
-          )
-        )
+        data = summ,
+        x = ~med_log,
+        y = ~grupo_curto,
+        type = "scatter",
+        mode = "markers",
+        marker = list(size = 11, color = PRIMARY_COLOR),
+        error_x = list(
+          type = "data",
+          symmetric = FALSE,
+          array = ~(q3_log - med_log),
+          arrayminus = ~(med_log - q1_log),
+          color = "#5FA8D3",
+          thickness = 2
+        ),
+        hovertemplate = paste(
+          "<b>%{customdata[0]}</b><br>",
+          "N: %{customdata[1]}<br>",
+          "Mediana: %{customdata[2]}<br>",
+          "log10(Mediana): %{x:.2f}<extra></extra>"
+        ),
+        customdata = ~cbind(grupo, format_int(n), format_brl(med_brl, compact = TRUE))
+      )
 
-      style_plotly(p, title = "Força da Evidência Pós-Hoc (-log10 p-ajustado)", xlab = "-log10(p_ajustado)", ylab = "")
+      style_plotly(p, title = "Comparação de Medianas e IQR (log10 Capital)", xlab = "log10(Capital Social)", ylab = "")
     })
 
     output$table_tests <- DT::renderDT({

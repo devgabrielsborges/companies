@@ -127,7 +127,7 @@ mod_tab_02_server <- function(id, companies_df) {
         dplyr::transmute(
           Quantil = .data$quantil,
           `Capital (R$)` = format_brl(.data$capital_brl),
-          `log10(Capital)` = .data$log10_capital
+          `log10(Capital)` = sprintf("%.4f", .data$log10_capital)
         ) |>
         dplyr::bind_rows(
           tibble::tibble(
@@ -136,7 +136,7 @@ mod_tab_02_server <- function(id, companies_df) {
               sprintf("%.2f", shape$skewness),
               sprintf("%.2f", shape$excess_kurtosis)
             ),
-            `log10(Capital)` = NA_real_
+            `log10(Capital)` = c("—", "—")
           )
         )
 

@@ -35,12 +35,22 @@ format_brl <- function(x, compact = FALSE) {
 
   dplyr::case_when(
     is.na(x) ~ "N/A",
-    abs(x) >= 1e12 ~ sprintf("R$ %.2f T", x / 1e12),
-    abs(x) >= 1e9  ~ sprintf("R$ %.2f B", x / 1e9),
-    abs(x) >= 1e6  ~ sprintf("R$ %.2f M", x / 1e6),
-    abs(x) >= 1e3  ~ sprintf("R$ %.1f K", x / 1e3),
+    abs(x) >= 9.995e11 ~ sprintf("R$ %.2f T", x / 1e12),
+    abs(x) >= 9.995e8  ~ sprintf("R$ %.2f B", x / 1e9),
+    abs(x) >= 9.995e5  ~ sprintf("R$ %.2f M", x / 1e6),
+    abs(x) >= 9.995e2  ~ sprintf("R$ %.1f K", x / 1e3),
     TRUE ~ sprintf("R$ %.0f", x)
   )
+}
+
+#' Formata percentuais no padrão brasileiro (vírgula decimal)
+#'
+#' @param x Vetor numérico em escala 0–100.
+#' @param digits Casas decimais.
+#' @return Vetor de caracteres formatado.
+format_pct <- function(x, digits = 2L) {
+  sprintf(paste0("%.", digits, "f%%"), x) |>
+    stringr::str_replace("\\.", ",")
 }
 
 #' Valida se um data frame reativo possui registros antes de renderizar saídas
@@ -79,16 +89,18 @@ style_plotly <- function(p, title = NULL, xlab = NULL, ylab = NULL) {
 #'
 #' @param df Data frame a exibir.
 #' @param page_len Número de linhas por página.
-#' @param server_mode Se TRUE, usa processamento no servidor (recomendado para > 5k linhas).
+#' @param scroll_x Se TRUE, habilita rolagem horizontal.
 #' @return Widget DT::datatable.
-build_dt_table <- function(df, page_len = 10L, server_mode = FALSE) {
+build_dt_table <- function(df, page_len = 10L, scroll_x = FALSE) {
+  dom_layout <- if (nrow(df) <= page_len) "t" else "ftip"
   DT::datatable(
     df,
     rownames = FALSE,
     class = "compact stripe hover row-border",
     options = list(
+      dom = dom_layout,
       pageLength = page_len,
-      scrollX = TRUE,
+      scrollX = scroll_x,
       autoWidth = FALSE,
       language = list(
         search = "Buscar:",

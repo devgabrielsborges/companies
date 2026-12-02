@@ -12,7 +12,9 @@ Trabalho final da disciplina **CE302: Elementos de Programação para Estatísti
 | Relatório científico (HTML) | [relatorio/relatorio.html](relatorio/relatorio.html) |
 | Relatório científico (PDF) | [relatorio/relatorio.pdf](relatorio/relatorio.pdf) |
 | Código do relatório | [relatorio/relatorio.qmd](relatorio/relatorio.qmd) |
-| Aplicativo online | https://gabrielsborges.shinyapps.io/companies-eda/ |
+| Aplicativo online (`shinyapps.io`) | https://gabrielsborges.shinyapps.io/companies-eda/ |
+| Vídeo de apresentação (YouTube) | https://www.youtube.com/watch?v=nw1O82b1cWg |
+| Banco de dados | Brazilian Companies ([TidyTuesday 2026-01-27](https://github.com/rfordatascience/tidytuesday/blob/main/data/2026/2026-01-27/readme.md)) |
 
 ## Equipe
 

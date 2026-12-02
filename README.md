@@ -1,6 +1,6 @@
 # Companies: Capital Social e Perfil Societário de Empresas Brasileiras
 
-Trabalho final da disciplina **CE302: Elementos de Programação para Estatística** (Departamento de Estatística, UFPR). O projeto analisa **141.332 empresas** brasileiras com capital social superior a R$ 150 mil e é composto por duas partes integradas:
+Trabalho final da disciplina **CE302: Elementos de Programação para Estatística** (Departamento de Estatística, UFPR). Análise de empresas brasileiras com capital social superior a R$ 150 mil. Composto por duas partes integradas:
 
 * **Parte 1, Relatório Científico:** análise estatística em formato de artigo, escrita em Quarto.
 * **Parte 2, Aplicativo Shiny:** exploração interativa dos mesmos resultados, organizada em 10 abas.

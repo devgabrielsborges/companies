@@ -9,6 +9,7 @@ Trabalho final da disciplina **CE302: Elementos de Programação para Estatísti
 
 | Entrega | Link |
 |:---|:---|
+| Vídeo-Apresentação | [link para o vídeo](https://www.youtube.com/watch?v=nw1O82b1cWg) |
 | Relatório científico (HTML) | [relatorio/relatorio.html](relatorio/relatorio.html) |
 | Relatório científico (PDF) | [relatorio/relatorio.pdf](relatorio/relatorio.pdf) |
 | Código do relatório | [relatorio/relatorio.qmd](relatorio/relatorio.qmd) |

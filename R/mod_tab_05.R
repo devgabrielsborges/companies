@@ -31,7 +31,7 @@ mod_tab_05_ui <- function(id, legal_choices) {
       "Perfil de governança: análise das 13 qualificações de responsáveis observadas (de 68 listadas em qualifications.csv)."
     ),
     bslib::layout_columns(
-      col_widths = c(7, 5),
+      col_widths = c(6, 6),
       bslib::card(
         bslib::card_header("Distribuição por Qualificação do Responsável"),
         plotly::plotlyOutput(ns("plot_qual"), height = "430px")
@@ -112,9 +112,9 @@ mod_tab_05_server <- function(id, companies_df) {
     output$table_qual <- DT::renderDT({
       tab <- summary_r() |>
         dplyr::transmute(
-          Qualificação = .data$grupo,
-          N = format(.data$n, big.mark = "."),
-          `%` = sprintf("%.2f%%", .data$pct),
+          Qualificação = stringr::str_trunc(.data$grupo, 28),
+          N = format_int(.data$n),
+          `%` = format_pct(.data$pct, 2L),
           Mediana = format_brl(.data$mediana, compact = TRUE),
           IQR = format_brl(.data$iqr, compact = TRUE),
           `Porte Modal` = .data$porte_modal

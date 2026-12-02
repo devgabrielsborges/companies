@@ -95,7 +95,7 @@ mod_tab_08_server <- function(id, companies_df) {
           "Ocorrências: %{customdata[0]}<br>",
           "Mediana Capital: %{customdata[1]}<extra></extra>"
         ),
-        customdata = ~cbind(format(ocorrencias, big.mark = "."), format_brl(mediana_capital, compact = TRUE))
+        customdata = ~cbind(format_int(ocorrencias), format_brl(mediana_capital, compact = TRUE))
       )
 
       title_txt <- if (input$view_mode == "suffix") {
@@ -111,8 +111,8 @@ mod_tab_08_server <- function(id, companies_df) {
       tab <- naming_r() |>
         dplyr::transmute(
           `Padrão / Termo` = .data$padrao,
-          Ocorrências = format(.data$ocorrencias, big.mark = "."),
-          `% da Seleção` = sprintf("%.2f%%", .data$pct),
+          Ocorrências = format_int(.data$ocorrencias),
+          `% Seleção` = format_pct(.data$pct, 2L),
           `Mediana Capital` = format_brl(.data$mediana_capital, compact = TRUE)
         )
       build_dt_table(tab, page_len = 10L)

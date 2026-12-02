@@ -91,7 +91,7 @@ mod_tab_10_server <- function(id, companies_df, domain_audit_df) {
         ) |>
         plotly::add_histogram(
           x = sub_sample, histnorm = "probability density",
-          name = sprintf("Filtrado (N=%s)", format(nrow(df), big.mark = ".")),
+          name = sprintf("Filtrado (N=%s)", format_int(nrow(df))),
           marker = list(color = PRIMARY_COLOR)
         ) |>
         plotly::layout(barmode = "overlay", legend = list(x = 0.65, y = 0.95))
@@ -100,7 +100,14 @@ mod_tab_10_server <- function(id, companies_df, domain_audit_df) {
     })
 
     output$table_audit <- DT::renderDT({
-      build_dt_table(domain_audit_df, page_len = 5L)
+      audit_clean <- domain_audit_df |>
+        dplyr::transmute(
+          Entidade = .data$entidade,
+          Auxiliar = ifelse(is.na(.data$total_auxiliar), "—", format_int(.data$total_auxiliar)),
+          `Na Base` = format_int(.data$presentes_na_base),
+          Ausentes = format_int(.data$valores_ausentes)
+        )
+      build_dt_table(audit_clean, page_len = 5L)
     })
 
     output$table_explorer <- DT::renderDT(

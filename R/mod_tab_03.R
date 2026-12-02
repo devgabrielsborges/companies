@@ -32,7 +32,7 @@ mod_tab_03_ui <- function(id, size_choices) {
       "Comparação da distribuição de capital social entre micro-enterprise, small-enterprise e other."
     ),
     bslib::layout_columns(
-      col_widths = c(7, 5),
+      col_widths = c(6, 6),
       bslib::card(
         bslib::card_header("Distribuição Comparativa por Porte"),
         plotly::plotlyOutput(ns("plot_size_comp"), height = "430px")
@@ -108,8 +108,8 @@ mod_tab_03_server <- function(id, companies_df) {
       summ <- compute_grouped_summary(df, "company_size") |>
         dplyr::transmute(
           Porte = .data$grupo,
-          N = format(.data$n, big.mark = "."),
-          `%` = sprintf("%.2f%%", .data$pct),
+          N = format_int(.data$n),
+          `%` = format_pct(.data$pct, 2L),
           Q1 = format_brl(.data$q1, compact = TRUE),
           Mediana = format_brl(.data$mediana, compact = TRUE),
           Q3 = format_brl(.data$q3, compact = TRUE),

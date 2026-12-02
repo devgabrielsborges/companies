@@ -561,7 +561,7 @@ Como a base inclui apenas empresas com capital acima de R\$ 150 mil, os resultad
 
 Ferramentas de inteligência artificial generativa foram utilizadas como apoio ao longo do trabalho, ajudando com o direcionamento e quais caminhos seguir a partir dos dados do dataset. Todo o conteúdo gerado foi revisado e editado, e nos responsabilizamos pelas análises, interpretações e conclusões apresentadas.
 
-**Gabriel Souza Borges:** direcionamento das perguntas de pesquisa a partir dos dados, auxílio na condução da análise exploratória dos dados, criação das funções de preprocessamento e limpeza dos dados, criação de funções auxiliares e depuração do aplicativo Shiny.
+**Gabriel Souza Borges:** direcionamento das perguntas de pesquisa a partir dos dados, auxílio na condução da análise exploratória dos dados, criação das funções de preprocessamento e limpeza dos dados, criação de funções auxiliares, depuração do aplicativo Shiny e uso do *Spec Kit* para especificação e geração auxiliada do plano de implementação.
 
 **João Gabriel Farias Nascimento:** Geração da estrutura do relatório conforme o template disponibilizado no UFPR Virtual, formatação das tabelas no relatório, padronização das mensagens de commit, revisão do código.
 :::
@@ -587,6 +587,10 @@ Os prompts abaixo resumem as solicitações feitas às ferramentas de inteligên
 **4. Criação de funções auxiliares e depuração do aplicativo Shiny**
 
 > Crie funções auxiliares em R para o aplicativo Shiny e depure o código, traga a causa de cada erro e explique qual a saída para cada achado.
+
+**5. Especificação e plano de implementação auxiliado via Spec Kit**
+
+> Utilizando os dados em `data/raw/`, gere a especificação (`/speckit-specify`), clarificações e o plano de implementação (`/speckit-plan`, `/speckit-tasks`) para a análise exploratória e o aplicativo interativo em Shiny com 10 abas, mantendo integração numérica com o relatório e boas práticas em R e GitHub.
 
 ## João Gabriel Farias Nascimento {.unnumbered}
 

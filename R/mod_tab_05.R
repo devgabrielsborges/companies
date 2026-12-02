@@ -78,7 +78,12 @@ mod_tab_05_server <- function(id, companies_df) {
         dplyr::slice_head(n = input$top_n) |>
         dplyr::mutate(
           label_curto = stringr::str_trunc(.data$grupo, 36),
-          label_curto = factor(.data$label_curto, levels = rev(.data$label_curto))
+          label_curto = factor(.data$label_curto, levels = rev(.data$label_curto)),
+          hover_txt = sprintf(
+            "<b>%s</b><br>Empresas: %s (%s)<br>Mediana: %s<br>Porte modal: %s",
+            .data$grupo, format_int(.data$n), format_pct(.data$pct, 2L),
+            format_brl(.data$mediana, compact = TRUE), .data$porte_modal
+          )
         )
 
       x_vals <- if (input$metric_type == "mediana") top_df$mediana else top_df$n
@@ -91,19 +96,8 @@ mod_tab_05_server <- function(id, companies_df) {
         type = "scatter",
         mode = "markers",
         marker = list(size = 12, color = ACCENT_COLOR),
-        hovertemplate = paste(
-          "<b>%{customdata[0]}</b><br>",
-          "Empresas: %{customdata[1]} (%{customdata[2]:.2f}%)<br>",
-          "Mediana: %{customdata[3]}<br>",
-          "Porte modal: %{customdata[4]}<extra></extra>"
-        ),
-        customdata = ~cbind(
-          grupo,
-          format(n, big.mark = "."),
-          pct,
-          format_brl(mediana, compact = TRUE),
-          porte_modal
-        )
+        hovertext = ~hover_txt,
+        hoverinfo = "text"
       )
 
       style_plotly(p, title = sprintf("Top %d Qualificações de Sócios/Responsáveis", nrow(top_df)), xlab = xlab, ylab = "")

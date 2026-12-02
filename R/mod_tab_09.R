@@ -102,7 +102,11 @@ mod_tab_09_server <- function(id, companies_df) {
         dplyr::arrange(.data$med_log) |>
         dplyr::mutate(
           grupo_curto = stringr::str_trunc(.data$grupo, 26),
-          grupo_curto = factor(.data$grupo_curto, levels = .data$grupo_curto)
+          grupo_curto = factor(.data$grupo_curto, levels = .data$grupo_curto),
+          hover_txt = sprintf(
+            "<b>%s</b><br>N: %s<br>Mediana: %s<br>log10(Mediana): %.2f",
+            .data$grupo, format_int(.data$n), format_brl(.data$med_brl, compact = TRUE), .data$med_log
+          )
         )
 
       p <- plotly::plot_ly(
@@ -120,13 +124,8 @@ mod_tab_09_server <- function(id, companies_df) {
           color = "#5FA8D3",
           thickness = 2
         ),
-        hovertemplate = paste(
-          "<b>%{customdata[0]}</b><br>",
-          "N: %{customdata[1]}<br>",
-          "Mediana: %{customdata[2]}<br>",
-          "log10(Mediana): %{x:.2f}<extra></extra>"
-        ),
-        customdata = ~cbind(grupo, format_int(n), format_brl(med_brl, compact = TRUE))
+        hovertext = ~hover_txt,
+        hoverinfo = "text"
       )
 
       style_plotly(p, title = "Comparação de Medianas e IQR (log10 Capital)", xlab = "log10(Capital Social)", ylab = "")

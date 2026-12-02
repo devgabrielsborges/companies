@@ -64,7 +64,11 @@ mod_tab_04_server <- function(id, companies_df) {
         dplyr::slice_head(n = input$top_n) |>
         dplyr::mutate(
           label_curto = stringr::str_trunc(.data$grupo, 36),
-          label_curto = factor(.data$label_curto, levels = rev(.data$label_curto))
+          label_curto = factor(.data$label_curto, levels = rev(.data$label_curto)),
+          hover_txt = sprintf(
+            "<b>%s</b><br>Empresas: %s (%s)<br>Mediana: %s",
+            .data$grupo, format_int(.data$n), format_pct(.data$pct, 2L), format_brl(.data$mediana, compact = TRUE)
+          )
         )
 
       x_vals <- if (input$order_by == "mediana") top_df$mediana else top_df$n
@@ -77,17 +81,8 @@ mod_tab_04_server <- function(id, companies_df) {
         type = "bar",
         orientation = "h",
         marker = list(color = PRIMARY_COLOR),
-        hovertemplate = paste(
-          "<b>%{customdata[0]}</b><br>",
-          "Empresas: %{customdata[1]} (%{customdata[2]:.2f}%)<br>",
-          "Mediana: %{customdata[3]}<extra></extra>"
-        ),
-        customdata = ~cbind(
-          grupo,
-          format(n, big.mark = "."),
-          pct,
-          format_brl(mediana, compact = TRUE)
-        )
+        hovertext = ~hover_txt,
+        hoverinfo = "text"
       ) |>
         plotly::layout(yaxis = list(title = ""))
 

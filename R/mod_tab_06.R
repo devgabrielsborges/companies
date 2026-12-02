@@ -86,7 +86,12 @@ mod_tab_06_server <- function(id, companies_df) {
       cell_df <- res$cell_df |>
         dplyr::mutate(
           cat_1_short = stringr::str_trunc(as.character(.data$cat_1), 24),
-          cat_2_short = stringr::str_trunc(as.character(.data$cat_2), 28)
+          cat_2_short = stringr::str_trunc(as.character(.data$cat_2), 28),
+          hover_txt = sprintf(
+            "<b>%s</b> × <b>%s</b><br>N: %s<br>Prop. linha: %s<br>Resíduo Pearson: %.2f",
+            as.character(.data$cat_1), as.character(.data$cat_2),
+            format_int(.data$n), format_pct(.data$prop_linha, 1L), .data$residuo_padronizado
+          )
         )
 
       z_vals <- cell_df[[input$heat_metric]]
@@ -98,13 +103,8 @@ mod_tab_06_server <- function(id, companies_df) {
         z = z_vals,
         type = "heatmap",
         colorscale = "Cividis",
-        hovertemplate = paste(
-          "<b>%{x}</b> × <b>%{y}</b><br>",
-          "N: %{customdata[0]}<br>",
-          "Prop. linha: %{customdata[1]}<br>",
-          "Resíduo Pearson: %{customdata[2]:.2f}<extra></extra>"
-        ),
-        customdata = ~cbind(format_int(n), format_pct(prop_linha, 1L), residuo_padronizado)
+        text = ~hover_txt,
+        hoverinfo = "text"
       )
 
       style_plotly(p, title = "Associação Entre Variáveis Categóricas", xlab = "", ylab = "")

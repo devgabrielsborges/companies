@@ -55,7 +55,7 @@ mod_tab_01_ui <- function(id, size_choices) {
         plotly::plotlyOutput(ns("plot_size"), height = "380px")
       ),
       bslib::card(
-        bslib::card_header("Sumário Executivo por Porte"),
+        bslib::card_header("Composição por Porte e Principais Naturezas Jurídicas"),
         DT::DTOutput(ns("table_overview"))
       )
     )
@@ -102,47 +102,70 @@ mod_tab_01_server <- function(id, companies_df) {
     })
 
     output$plot_size <- plotly::renderPlotly({
-      summ <- summary_r()
-      y_var <- if (input$metric_mode == "pct") summ$pct else summ$n
+      summ <- summary_r() |>
+        dplyr::mutate(
+          y_val = if (input$metric_mode == "pct") .data$pct else .data$n,
+          label_txt = sprintf("%s (%s)", format_int(.data$n), format_pct(.data$pct, 1L))
+        )
       y_lab <- if (input$metric_mode == "pct") "Participação (%)" else "Quantidade de Empresas"
 
       p <- plotly::plot_ly(
         data = summ,
         x = ~grupo,
-        y = y_var,
+        y = ~y_val,
         type = "bar",
         color = ~grupo,
         colors = SIZE_PALETTE,
-        text = ~sprintf("%s (%.1f%%)", format(n, big.mark = "."), pct),
+        text = ~label_txt,
         textposition = "outside",
         hovertemplate = paste(
           "<b>%{x}</b><br>",
           "Empresas: %{customdata[0]}<br>",
-          "Participação: %{customdata[1]:.2f}%<br>",
+          "Participação: %{customdata[1]}<br>",
           "Mediana Capital: %{customdata[2]}<extra></extra>"
         ),
         customdata = ~cbind(
-          format(n, big.mark = "."),
-          pct,
+          format_int(n),
+          format_pct(pct, 2L),
           format_brl(mediana, compact = TRUE)
         )
       ) |>
-        plotly::layout(showlegend = FALSE)
+        plotly::layout(showlegend = FALSE, barmode = "group")
 
-      style_plotly(p, title = "Distribuição por Porte Empresarial", xlab = "Porte", ylab = y_lab)
+      p <- style_plotly(p, title = "Distribuição por Porte Empresarial", xlab = "Porte", ylab = y_lab)
+      if (input$metric_mode == "pct") {
+        p <- p |> plotly::layout(yaxis = list(range = c(0, 105), ticksuffix = "%"))
+      }
+      p
     })
 
     output$table_overview <- DT::renderDT({
-      summ <- summary_r() |>
+      df <- filtered_df()
+      safe_validate_df(df)
+      total_n <- nrow(df)
+
+      breakdown <- df |>
+        dplyr::mutate(
+          nat_grp = forcats::fct_lump_n(.data$legal_nature, n = 4L, other_level = "Outras naturezas")
+        ) |>
+        dplyr::group_by(Porte = as.character(.data$company_size), Natureza = as.character(.data$nat_grp)) |>
+        dplyr::summarise(
+          n = dplyr::n(),
+          mediana = stats::median(.data$capital_stock),
+          cap_total = sum(.data$capital_stock),
+          .groups = "drop"
+        ) |>
+        dplyr::arrange(.data$Porte, dplyr::desc(.data$n)) |>
         dplyr::transmute(
-          Porte = .data$grupo,
-          Empresas = format(.data$n, big.mark = "."),
-          `%` = sprintf("%.2f%%", .data$pct),
-          Mediana = format_brl(.data$mediana),
-          IQR = format_brl(.data$iqr),
-          Média = format_brl(.data$media)
+          Porte = .data$Porte,
+          `Natureza Jurídica` = stringr::str_trunc(.data$Natureza, 28),
+          Empresas = format_int(.data$n),
+          `% Base` = format_pct(100 * .data$n / total_n, 2L),
+          Mediana = format_brl(.data$mediana, compact = TRUE),
+          `Capital Total` = format_brl(.data$cap_total, compact = TRUE)
         )
-      build_dt_table(summ, page_len = 5L)
+
+      build_dt_table(breakdown, page_len = 8L)
     })
   })
 }

@@ -107,19 +107,32 @@ mod_tab_10_server <- function(id, companies_df, domain_audit_df) {
       {
         df <- filtered_df()
         safe_validate_df(df)
-        df |>
+        out_df <- df |>
           dplyr::transmute(
             ID = .data$company_id,
             `Razão Social` = .data$company_name,
             Porte = as.character(.data$company_size),
             `Natureza Jurídica` = as.character(.data$legal_nature),
             Qualificação = as.character(.data$owner_qualification),
-            `Capital (R$)` = format_brl(.data$capital_stock)
+            `Capital (R$)` = .data$capital_stock
+          )
+
+        DT::datatable(
+          out_df,
+          rownames = FALSE,
+          class = "compact stripe hover row-border",
+          options = list(pageLength = 10L, scrollX = TRUE)
+        ) |>
+          DT::formatCurrency(
+            "Capital (R$)",
+            currency = "R$ ",
+            interval = 3,
+            mark = ".",
+            dec.mark = ",",
+            digits = 0
           )
       },
-      server = TRUE,
-      rownames = FALSE,
-      options = list(pageLength = 10L, scrollX = TRUE)
+      server = TRUE
     )
 
     output$download_csv <- shiny::downloadHandler(

@@ -23,8 +23,14 @@
   color: #1B4965;
 }
 
+.card-body {
+  overflow-x: auto;
+}
+
 .dataTables_wrapper {
-  font-size: 0.88rem;
+  font-size: 0.85rem;
+  width: 100%;
+  overflow-x: auto;
 }
 
 .tab-intro-banner {

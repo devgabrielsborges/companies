@@ -39,7 +39,7 @@ mod_tab_06_ui <- function(id) {
       "Teste Qui-quadrado de independência, V de Cramér e resíduos padronizados para identificar associações estruturais entre categorias."
     ),
     bslib::layout_columns(
-      col_widths = c(7, 5),
+      col_widths = c(6, 6),
       bslib::card(
         bslib::card_header("Mapa de Calor da Associação"),
         plotly::plotlyOutput(ns("plot_assoc"), height = "430px")
@@ -90,7 +90,6 @@ mod_tab_06_server <- function(id, companies_df) {
         )
 
       z_vals <- cell_df[[input$heat_metric]]
-      colorscale <- if (input$heat_metric == "residuo_padronizado") "RdBu" else "Blues"
 
       p <- plotly::plot_ly(
         data = cell_df,
@@ -98,15 +97,14 @@ mod_tab_06_server <- function(id, companies_df) {
         y = ~cat_2_short,
         z = z_vals,
         type = "heatmap",
-        colorscale = colorscale,
-        reversescale = (input$heat_metric == "residuo_padronizado"),
+        colorscale = "Cividis",
         hovertemplate = paste(
           "<b>%{x}</b> × <b>%{y}</b><br>",
           "N: %{customdata[0]}<br>",
-          "Prop. linha: %{customdata[1]:.1f}%<br>",
+          "Prop. linha: %{customdata[1]}<br>",
           "Resíduo Pearson: %{customdata[2]:.2f}<extra></extra>"
         ),
-        customdata = ~cbind(format(n, big.mark = "."), prop_linha, residuo_padronizado)
+        customdata = ~cbind(format_int(n), format_pct(prop_linha, 1L), residuo_padronizado)
       )
 
       style_plotly(p, title = "Associação Entre Variáveis Categóricas", xlab = "", ylab = "")
@@ -117,12 +115,12 @@ mod_tab_06_server <- function(id, companies_df) {
       tab <- res$cell_df |>
         dplyr::arrange(dplyr::desc(abs(.data$residuo_padronizado))) |>
         dplyr::transmute(
-          `Categoria 1` = .data$cat_1,
-          `Categoria 2` = .data$cat_2,
-          N = format(.data$n, big.mark = "."),
-          `% Linha` = sprintf("%.1f%%", .data$prop_linha),
-          `% Coluna` = sprintf("%.1f%%", .data$prop_coluna),
-          `Resíduo` = round(.data$residuo_padronizado, 2)
+          `Cat. 1` = stringr::str_trunc(as.character(.data$cat_1), 22),
+          `Cat. 2` = stringr::str_trunc(as.character(.data$cat_2), 24),
+          N = format_int(.data$n),
+          `% Lin.` = format_pct(.data$prop_linha, 1L),
+          `% Col.` = format_pct(.data$prop_coluna, 1L),
+          Resíduo = round(.data$residuo_padronizado, 2)
         )
       build_dt_table(tab, page_len = 8L)
     })

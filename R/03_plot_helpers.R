@@ -74,13 +74,13 @@ style_plotly <- function(p, title = NULL, xlab = NULL, ylab = NULL) {
   p |>
     plotly::layout(
       title = if (!is.null(title)) list(text = title, font = list(size = 15, color = "#1B4965")) else NULL,
-      xaxis = list(title = xlab, gridcolor = "#EDF2F7", zeroline = FALSE),
-      yaxis = list(title = ylab, gridcolor = "#EDF2F7", zeroline = FALSE),
+      xaxis = list(title = xlab, gridcolor = "#EDF2F7", zeroline = FALSE, automargin = TRUE),
+      yaxis = list(title = ylab, gridcolor = "#EDF2F7", zeroline = FALSE, automargin = TRUE),
       paper_bgcolor = "rgba(0,0,0,0)",
       plot_bgcolor = "rgba(0,0,0,0)",
       font = list(family = "Inter, system-ui, -apple-system, sans-serif", color = "#2D3748"),
       hoverlabel = list(bgcolor = "#1B4965", font = list(color = "#FFFFFF")),
-      margin = list(t = 50, r = 20, b = 55, l = 60)
+      margin = list(t = 50, r = 20, b = 50, l = 50)
     ) |>
     plotly::config(displaylogo = FALSE, modeBarButtonsToRemove = c("lasso2d", "select2d"))
 }

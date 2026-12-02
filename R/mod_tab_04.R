@@ -31,7 +31,7 @@ mod_tab_04_ui <- function(id, size_choices) {
       "Análise das 22 naturezas jurídicas presentes na base (de 91 possíveis em legal_nature.csv), destacando forte concentração societária."
     ),
     bslib::layout_columns(
-      col_widths = c(7, 5),
+      col_widths = c(6, 6),
       bslib::card(
         bslib::card_header("Ranking de Naturezas Jurídicas"),
         plotly::plotlyOutput(ns("plot_legal"), height = "450px")
@@ -97,10 +97,10 @@ mod_tab_04_server <- function(id, companies_df) {
     output$table_legal <- DT::renderDT({
       tab <- summary_r() |>
         dplyr::transmute(
-          `Natureza Jurídica` = .data$grupo,
-          N = format(.data$n, big.mark = "."),
-          `%` = sprintf("%.2f%%", .data$pct),
-          `% Acum.` = sprintf("%.2f%%", .data$pct_acumulado),
+          `Natureza Jurídica` = stringr::str_trunc(.data$grupo, 30),
+          N = format_int(.data$n),
+          `%` = format_pct(.data$pct, 2L),
+          `% Acum.` = format_pct(.data$pct_acumulado, 2L),
           Mediana = format_brl(.data$mediana, compact = TRUE),
           IQR = format_brl(.data$iqr, compact = TRUE)
         )

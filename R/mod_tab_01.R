@@ -105,7 +105,11 @@ mod_tab_01_server <- function(id, companies_df) {
       summ <- summary_r() |>
         dplyr::mutate(
           y_val = if (input$metric_mode == "pct") .data$pct else .data$n,
-          label_txt = sprintf("%s (%s)", format_int(.data$n), format_pct(.data$pct, 1L))
+          label_txt = sprintf("%s (%s)", format_int(.data$n), format_pct(.data$pct, 1L)),
+          hover_txt = sprintf(
+            "<b>%s</b><br>Empresas: %s<br>Participação: %s<br>Mediana Capital: %s",
+            .data$grupo, format_int(.data$n), format_pct(.data$pct, 2L), format_brl(.data$mediana, compact = TRUE)
+          )
         )
       y_lab <- if (input$metric_mode == "pct") "Participação (%)" else "Quantidade de Empresas"
 
@@ -118,17 +122,8 @@ mod_tab_01_server <- function(id, companies_df) {
         colors = SIZE_PALETTE,
         text = ~label_txt,
         textposition = "outside",
-        hovertemplate = paste(
-          "<b>%{x}</b><br>",
-          "Empresas: %{customdata[0]}<br>",
-          "Participação: %{customdata[1]}<br>",
-          "Mediana Capital: %{customdata[2]}<extra></extra>"
-        ),
-        customdata = ~cbind(
-          format_int(n),
-          format_pct(pct, 2L),
-          format_brl(mediana, compact = TRUE)
-        )
+        hovertext = ~hover_txt,
+        hoverinfo = "text"
       ) |>
         plotly::layout(showlegend = FALSE, barmode = "group")
 

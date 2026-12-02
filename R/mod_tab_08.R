@@ -81,7 +81,14 @@ mod_tab_08_server <- function(id, companies_df) {
 
     output$plot_naming <- plotly::renderPlotly({
       ndf <- naming_r() |>
-        dplyr::mutate(padrao = factor(.data$padrao, levels = rev(.data$padrao)))
+        dplyr::mutate(
+          padrao = factor(.data$padrao, levels = rev(.data$padrao)),
+          hover_txt = sprintf(
+            "<b>%s</b><br>Ocorrências: %s (%s)<br>Mediana Capital: %s",
+            as.character(.data$padrao), format_int(.data$ocorrencias),
+            format_pct(.data$pct, 2L), format_brl(.data$mediana_capital, compact = TRUE)
+          )
+        )
 
       p <- plotly::plot_ly(
         data = ndf,
@@ -90,12 +97,8 @@ mod_tab_08_server <- function(id, companies_df) {
         type = "bar",
         orientation = "h",
         marker = list(color = PRIMARY_COLOR),
-        hovertemplate = paste(
-          "<b>%{y}</b><br>",
-          "Ocorrências: %{customdata[0]}<br>",
-          "Mediana Capital: %{customdata[1]}<extra></extra>"
-        ),
-        customdata = ~cbind(format_int(ocorrencias), format_brl(mediana_capital, compact = TRUE))
+        hovertext = ~hover_txt,
+        hoverinfo = "text"
       )
 
       title_txt <- if (input$view_mode == "suffix") {
